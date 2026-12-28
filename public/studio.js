@@ -16,6 +16,10 @@ const board = $('board'),
   space = $('space'),
   panel = $('panel'),
   content = $('content')
+const mobile = matchMedia('(max-width: 700px)')
+const touches = new Map()
+let focused = null
+let pinch
 let zoom = 1,
   x = 0,
   y = 0,
@@ -66,6 +70,7 @@ function transform() {
   board.style.transform =
     'translate(' + x + 'px,' + y + 'px) scale(' + zoom + ')'
   $('fit').textContent = Math.round(zoom * 100) + '%'
+  positionActions()
 }
 const originalBoard = [
   [0, 0, 0, 355],
@@ -106,7 +111,7 @@ if (
   state.board = layout(initialBoard)
   save()
 }
-function fit() {
+function fit(overview = false) {
   const refs = state.board
   const minX = Math.min(...refs.map((r) => r.x), 0)
   const minY = Math.min(...refs.map((r) => r.y), 0)
@@ -114,23 +119,27 @@ function fit() {
   const maxY = Math.max(...refs.map((r) => r.y + (r.width * 341) / 384), 1)
   const area =
     space.clientHeight -
-    (space.clientWidth <= 460 && window.formaDesktop
-      ? 185
-      : space.clientWidth <= 1000
-        ? 150
-        : 90)
+    (mobile.matches
+      ? 128
+      : space.clientWidth <= 460 && window.formaDesktop
+        ? 185
+        : space.clientWidth <= 1000
+          ? 150
+          : 90)
   zoom = Math.min(
     1.15,
     (space.clientWidth - 44) / (maxX - minX),
     (area - 36) / (maxY - minY),
   )
+  if (mobile.matches && !overview)
+    zoom = Math.max(zoom, Math.min(0.52, (area - 40) / (maxY - minY)))
   x = (space.clientWidth - (maxX + minX) * zoom) / 2
   y = (area - (maxY + minY) * zoom) / 2
   transform()
 }
 function scale(f, cx = space.clientWidth / 2, cy = space.clientHeight / 2) {
   const old = zoom
-  zoom = Math.max(0.25, Math.min(2, zoom * f))
+  zoom = Math.max(0.12, Math.min(3, zoom * f))
   x = cx + ((x - cx) * zoom) / old
   y = cy + ((y - cy) * zoom) / old
   transform()
@@ -143,11 +152,40 @@ space.onwheel = (e) => {
     e.clientY - space.getBoundingClientRect().top,
   )
 }
+function gesture() {
+  const [a, b] = touches.values()
+  const rect = space.getBoundingClientRect()
+  return {
+    x: (a.clientX + b.clientX) / 2 - rect.left,
+    y: (a.clientY + b.clientY) / 2 - rect.top,
+    distance: Math.max(
+      1,
+      Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY),
+    ),
+  }
+}
 space.onpointerdown = (e) => {
-  if (e.target.closest('#toolbar,#selection,#tools')) return
+  if (e.target.closest('#toolbar,#selection,#tools,#referenceActions')) return
+  if (e.pointerType === 'touch') {
+    touches.set(e.pointerId, e)
+    if (touches.size >= 2) {
+      if (pan?.ref && pan.moved) {
+        pan.ref.x = pan.x
+        pan.ref.y = pan.y
+        pan.ref.width = pan.width
+      }
+      pan = null
+      pinch = gesture()
+      focusPiece(null)
+      return
+    }
+  }
   const el = e.target.closest('.reference')
   const ref = el && state.board.find((r) => r.id === Number(el.dataset.id))
   pan = {
+    pointer: e.pointerId,
+    width: ref?.width,
+    resize: e.target.closest('.resize-grip'),
     el,
     ref,
     startX: e.clientX,
@@ -159,17 +197,31 @@ space.onpointerdown = (e) => {
   space.setPointerCapture(e.pointerId)
 }
 space.onpointermove = (e) => {
-  if (!pan) return
+  if (touches.has(e.pointerId)) touches.set(e.pointerId, e)
+  if (pinch && touches.size >= 2) {
+    const current = gesture()
+    x += current.x - pinch.x
+    y += current.y - pinch.y
+    scale(current.distance / pinch.distance, current.x, current.y)
+    pinch = current
+    return
+  }
+  if (!pan || pan.pointer !== e.pointerId) return
   const dx = e.clientX - pan.startX,
     dy = e.clientY - pan.startY
   if (!pan.moved && Math.hypot(dx, dy) < 4) return
   pan.moved = true
-  if (pan.ref) {
+  if (pan.resize) {
+    pan.ref.width = Math.max(140, Math.min(720, pan.width + dx / zoom))
+    pan.el.style.width = pan.ref.width + 'px'
+    positionActions()
+  } else if (pan.ref) {
     pan.ref.x = pan.x + dx / zoom
     pan.ref.y = pan.y + dy / zoom
     pan.el.style.left = pan.ref.x + 'px'
     pan.el.style.top = pan.ref.y + 'px'
     pan.el.style.zIndex = 2
+    positionActions()
   } else {
     x = pan.x + dx
     y = pan.y + dy
@@ -177,25 +229,45 @@ space.onpointermove = (e) => {
   }
 }
 space.onpointerup = (e) => {
-  if (!pan) return
+  touches.delete(e.pointerId)
+  if (touches.size < 2) pinch = null
+  if (!pan || pan.pointer !== e.pointerId) return
   const { ref, moved } = pan
   pan = null
-  if (!ref) return
+  if (!ref) {
+    if (focused !== null) focusPiece(null)
+    return
+  }
   if (moved) {
     state.board = state.board.filter((r) => r !== ref).concat(ref)
     save()
     drawBoard()
   } else if (selection) toggleReference(ref.id)
+  else if (mobile.matches) focusPiece(ref.id)
   else inspect(ref.id)
 }
-space.onpointercancel = () => {
+space.onpointercancel = (e) => {
+  touches.delete(e.pointerId)
+  pinch = null
+  if (pan?.ref) Object.assign(pan.ref, { x: pan.x, y: pan.y, width: pan.width })
   pan = null
   drawBoard()
 }
 $('minus').onclick = () => scale(0.85)
 $('plus').onclick = () => scale(1.18)
-$('fit').onclick = $('home').onclick = $('canvas').onclick = fit
-window.addEventListener('resize', fit)
+$('fit').onclick = $('home').onclick = () => {
+  focusPiece(null)
+  fit(true)
+}
+$('canvas').onclick = () => {
+  focusPiece(null)
+  fit()
+}
+window.addEventListener('resize', positionActions)
+mobile.addEventListener('change', () => {
+  focusPiece(null)
+  fit()
+})
 fit()
 function record(entries) {
   state.history.push(entries)
@@ -214,7 +286,9 @@ function drawBoard() {
   board.innerHTML = state.board
     .map(
       ({ id, x, y, width }) =>
-        '<button class="reference" data-id="' +
+        '<button class="reference' +
+        (focused === id ? ' focused' : '') +
+        '" data-id="' +
         id +
         '" ' +
         (selection ? 'aria-pressed="' + selection.has(id) + '" ' : '') +
@@ -228,6 +302,7 @@ function drawBoard() {
         width +
         'px">' +
         photo(id) +
+        (focused === id ? '<span class="resize-grip"></span>' : '') +
         '<span class="label">' +
         piece(id).name +
         '</span>' +
@@ -242,9 +317,49 @@ function drawBoard() {
     )
     .join('')
   icons()
+  positionActions()
 }
+function positionActions() {
+  const actions = $('referenceActions')
+  const active = board.querySelector('.focused')
+  actions.hidden = !active || !mobile.matches
+  if (actions.hidden) return
+  const rect = active.getBoundingClientRect()
+  const top = rect.bottom - space.getBoundingClientRect().top
+  const maxY = space.clientHeight - 140
+  const above =
+    rect.top - space.getBoundingClientRect().top - actions.offsetHeight - 10
+  actions.style.top =
+    Math.max(
+      8,
+      Math.min(maxY, top + 10 > maxY && above > 0 ? above : top + 10),
+    ) + 'px'
+  actions.style.left =
+    Math.max(
+      8,
+      Math.min(
+        space.clientWidth - actions.offsetWidth - 8,
+        rect.left + (rect.width - actions.offsetWidth) / 2,
+      ),
+    ) + 'px'
+}
+function focusPiece(id) {
+  focused = id
+  if (id !== null) {
+    $('viewPiece').lastChild.textContent =
+      piece(id).file && !model(id).parts ? 'Generate 3D' : 'View in 3D'
+  }
+  drawBoard()
+}
+$('details').onclick = () => inspect(focused)
+$('mixPiece').onclick = () => selectReferences([focused])
+$('viewPiece').onclick = () =>
+  piece(focused).file && !model(focused).parts
+    ? generate(focused)
+    : study(focused)
 let selection = null
 function selectReferences(ids) {
+  focused = null
   selection = ids ? new Set(ids) : null
   $('toolbar').hidden = !!selection
   $('selection').hidden = !selection
@@ -265,6 +380,7 @@ board.onclick = (event) => {
   if (!reference || event.detail) return
   const id = Number(reference.dataset.id)
   if (selection) toggleReference(id)
+  else if (mobile.matches) focusPiece(id)
   else inspect(id)
 }
 $('combine').onclick = () => selectReferences([])
@@ -345,19 +461,25 @@ function showPreset(preset, ids) {
     panel.close()
   }
 }
+function placeReference(id) {
+  if (state.board.some((ref) => ref.id === id)) return
+  const right = Math.max(0, ...state.board.map((r) => r.x + r.width))
+  state.board.push({ id, x: right + 24, y: 0, width: 280 })
+  save()
+  drawBoard()
+}
 function addReference(id) {
+  const alreadyPlaced = state.board.some((ref) => ref.id === id)
+  placeReference(id)
   const exists = state.board.find((r) => r.id === id)
-  if (exists) {
+  if (mobile.matches || alreadyPlaced) {
     x = space.clientWidth / 2 - (exists.x + exists.width / 2) * zoom
-    y = space.clientHeight / 2 - (exists.y + exists.width * 0.44) * zoom
+    y =
+      (space.clientHeight - (mobile.matches ? 128 : 0)) / 2 -
+      (exists.y + exists.width * 0.44) * zoom
     transform()
-  } else {
-    const width = 280
-    const right = Math.max(0, ...state.board.map((r) => r.x + r.width))
-    state.board.push({ id, x: right + 24, y: 0, width })
-    save()
-    fit()
-  }
+  } else fit()
+  if (mobile.matches) focusPiece(id)
   panel.close()
 }
 function inspect(id) {
@@ -500,12 +622,17 @@ function open(html) {
   stopReel = null
   viewer?.dispose()
   viewer = null
+  if (focused !== null) focusPiece(null)
+  panel.className = ''
+  $('close').setAttribute('aria-label', 'Close')
   content.innerHTML = html
   if (!panel.open) panel.showModal()
   icons()
 }
 $('close').onclick = () => panel.close()
 panel.onclose = () => {
+  if (panel.open) return
+  panel.className = ''
   stopReel?.()
   stopReel = null
   viewer?.dispose()
@@ -581,8 +708,9 @@ function bookmark(id) {
   save()
   refresh()
   $('savePiece').textContent = was ? 'Save' : 'Saved'
+  $('savePiece').setAttribute('aria-pressed', !was)
 }
-function study(id) {
+function study(id, fromReels = false) {
   const custom = model(id).parts
   open(
     '<small>3D STUDY</small><h2>' +
@@ -600,6 +728,7 @@ function study(id) {
       '"></label></div>',
   )
   const stage = $('stage')
+  panel.className = 'studyPanel'
   viewer = studio(stage, model(id))
   enableRotation(stage)
   if (id < 0) $('savePiece').remove()
@@ -642,17 +771,81 @@ function study(id) {
     }
   }
   const customize = () => {
-    state.models[id] = {
+    const design = {
       shape: model(id).shape,
       scale: $('width').value / 100,
       color: parseInt($('finish').value.slice(1), 16),
     }
-    save()
-    viewer.dispose()
-    viewer = studio(stage, model(id))
+    if (!mobile.matches) {
+      state.models[id] = design
+      save()
+    }
+    viewer.adjust(design)
+    if ($('widthValue')) $('widthValue').textContent = $('width').value + '%'
+    return design
   }
   if (custom) $('width').closest('.bar').remove()
   else $('width').onchange = $('finish').onchange = customize
+  if (mobile.matches) {
+    $('close').setAttribute('aria-label', 'Back to board')
+    content.querySelector('small').textContent = '3D study'
+    const title = content.querySelector('h2')
+    stage.after(title)
+    title.insertAdjacentHTML(
+      'afterend',
+      '<p class="finishName">' + piece(id).material + '</p>',
+    )
+    stage.insertAdjacentHTML(
+      'afterend',
+      '<span class="rotateHint">↻　Drag to rotate</span>',
+    )
+    if (!custom) {
+      const width = $('width'),
+        finish = $('finish')
+      width.insertAdjacentHTML(
+        'beforebegin',
+        '<output id="widthValue">' + width.value + '%</output>',
+      )
+      width.oninput = customize
+      const swatches = document.createElement('div')
+      swatches.className = 'finishes'
+      const colors = new Set([
+        finish.value,
+        '#a54d2c',
+        '#6a7046',
+        '#e5d8c4',
+        '#302d28',
+      ])
+      for (const hex of colors) {
+        const button = document.createElement('button')
+        button.style.backgroundColor = hex
+        button.setAttribute('aria-label', 'Finish ' + hex)
+        button.setAttribute('aria-pressed', hex === finish.value)
+        button.onclick = () => {
+          finish.value = hex
+          for (const b of swatches.children)
+            b.setAttribute('aria-pressed', b === button)
+          customize()
+        }
+        swatches.append(button)
+      }
+      finish.after(swatches)
+    }
+    const apply = document.createElement('button')
+    apply.className = 'primary'
+    apply.textContent = 'Apply to board'
+    apply.onclick = () => {
+      if (!custom) state.models[id] = customize()
+      save()
+      if (fromReels || !state.board.some((ref) => ref.id === id))
+        addReference(id)
+      else {
+        focusPiece(id)
+        panel.close()
+      }
+    }
+    content.append(apply)
+  }
 }
 function enableRotation(stage) {
   let angle = 0.58,
@@ -866,7 +1059,7 @@ function reels() {
   let queue = ranking.map((o) => o.id),
     seen = new Set(),
     id
-  function next(direction) {
+  function next(direction, previous) {
     if (direction) record([{ id, kind: 'swipe', weight: direction }])
     stopReel?.()
     stopReel = null
@@ -875,7 +1068,7 @@ function reels() {
       profile()
       return
     }
-    id = candidates[0]
+    id = previous ?? candidates[0]
     seen.add(id)
     open(
       '<small>REELS · ' +
@@ -888,13 +1081,37 @@ function reels() {
         (state.saved.includes(id) ? 'Saved' : 'Save') +
         '</button><button id="forward" class="primary">Next</button></div>',
     )
+    panel.className = 'reelPanel'
     const stage = $('stage')
+    if (mobile.matches) {
+      content.querySelector('small').textContent = 'Forma'
+      content
+        .querySelector('h2')
+        .insertAdjacentHTML(
+          'afterend',
+          '<span class="reelMaterial">' + catalog[id].material + '</span>',
+        )
+      content.insertAdjacentHTML(
+        'beforeend',
+        '<button id="pauseReel" aria-label="Pause"><i data-lucide="pause"></i></button><button id="reel3d"><i data-lucide="box"></i>3D</button><div id="reelNotice" role="status"></div><nav class="reelNav"><button id="backBoard"><i data-lucide="layout-grid"></i>Board</button><button id="nextReel" class="active"><i data-lucide="play"></i>Reels</button><button id="reelSaved"><i data-lucide="bookmark"></i>Saved</button></nav>',
+      )
+      $('backBoard').onclick = () => panel.close()
+      $('reelSaved').onclick = () => $('saved').click()
+      $('nextReel').onclick = () => next(0)
+      $('reel3d').onclick = () => study(id, true)
+      $('forward').textContent = state.board.some((ref) => ref.id === id)
+        ? '✓ On board'
+        : '+ Add to board'
+      $('savePiece').setAttribute('aria-pressed', state.saved.includes(id))
+      icons()
+    }
     viewer = studio(stage, model(id))
     const canvas = viewer.canvas
     let time = 0,
       last = performance.now(),
       frame,
       anchor,
+      paused = false,
       video,
       recorder,
       url
@@ -921,9 +1138,9 @@ function reels() {
       recorder.start()
     }
     function loop(now) {
-      if (!document.hidden) time += Math.min(now - last, 500)
+      if (!document.hidden && !paused) time += Math.min(now - last, 500)
       last = now
-      if (!video) viewer.draw(0.55 + (time * Math.PI) / 4000)
+      if (!video && !paused) viewer.draw(0.55 + (time * Math.PI) / 4000)
       if (time >= 8000 && recorder?.state === 'recording') recorder.stop()
       $('progress').style.width = (time % 8000) / 80 + '%'
       frame = requestAnimationFrame(loop)
@@ -931,7 +1148,8 @@ function reels() {
     frame = requestAnimationFrame(loop)
     stopReel = () => {
       cancelAnimationFrame(frame)
-      if (recorder?.state === 'recording') recorder.stop()
+      if (recorder && recorder.state !== 'inactive') recorder.stop()
+      video?.pause()
       if (url) URL.revokeObjectURL(url)
       if (time > 1800)
         record([
@@ -948,15 +1166,53 @@ function reels() {
       next(0)
     }
     $('pass').onclick = () => next(-1)
-    $('savePiece').onclick = keep
-    $('forward').onclick = () => next(0)
+    $('savePiece').onclick = mobile.matches ? () => bookmark(id) : keep
+    $('forward').onclick = mobile.matches
+      ? () => {
+          placeReference(id)
+          $('forward').textContent = '✓ On board'
+          $('reelNotice').innerHTML =
+            photo(id) +
+            '<span>On your board</span><button id="viewBoard">View board</button>'
+          $('viewBoard').onclick = () => addReference(id)
+        }
+      : () => next(0)
+    if (mobile.matches)
+      $('pauseReel').onclick = () => {
+        paused = !paused
+        if (video) {
+          if (paused) video.pause()
+          else video.play().catch(() => {})
+        }
+        if (paused && recorder?.state === 'recording') recorder.pause()
+        if (!paused && recorder?.state === 'paused') recorder.resume()
+        $('pauseReel').setAttribute('aria-label', paused ? 'Play' : 'Pause')
+        $('pauseReel').innerHTML =
+          '<i data-lucide="' + (paused ? 'play' : 'pause') + '"></i>'
+        icons()
+      }
     stage.onpointerdown = (e) => {
-      anchor = e.clientX
+      anchor = { x: e.clientX, y: e.clientY }
       stage.setPointerCapture(e.pointerId)
     }
     stage.onpointerup = (e) => {
-      if (e.clientX - anchor > 50) keep()
-      else if (e.clientX - anchor < -50) next(-1)
+      if (!anchor) return
+      const dx = e.clientX - anchor.x,
+        dy = e.clientY - anchor.y
+      anchor = null
+      if (mobile.matches && Math.abs(dy) > Math.abs(dx)) {
+        if (dy < -45) next(0)
+        else if (dy > 45 && seen.size > 1) {
+          const previous = [...seen].at(-2)
+          seen.delete(id)
+          seen.delete(previous)
+          next(0, previous)
+        }
+      } else if (dx > 50) keep()
+      else if (dx < -50) next(-1)
+    }
+    stage.onpointercancel = () => {
+      anchor = null
     }
   }
   next(0)

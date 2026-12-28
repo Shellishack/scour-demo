@@ -29,6 +29,8 @@ Live generation requires the Electron window and a local Codex CLI connection.
 
 ## Explore
 
+Open [the phone-sized preview](http://127.0.0.1:3037/mobile) on desktop or use the studio directly on a phone. Pan the board, pinch to zoom, and tap a piece for its resize handle and 3D controls. In Reels, swipe up or down to move between pieces. Save a piece to your collection or add it directly to the board.
+
 - Drag the background to pan, scroll to zoom, and move individual references by dragging them. Select a reference to inspect, resize, save or remove it. Use Compare to pick either image, both or neither. Direction and palette choices are optional.
 - Taste profile shows recommendations, lets you remove individual signals and supports resetting the session. Selections are saved in browser local storage.
 - Explore in 3D lets you rotate a study or record a six-second WebM. Generated studies can be exported as textured GLB files. Catalog studies have editable proportions and finishes. Reels animate the model and play a recorded loop when ready. Swipe right to save and left to pass.

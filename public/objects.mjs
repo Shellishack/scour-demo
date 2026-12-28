@@ -170,7 +170,7 @@ export function studio(host, object) {
   if (object.parts) {
     cancelTexture = addParts(group, object, draw)
   } else if (object.photo) {
-    furniture(shape, {mesh, pad, ball, tube, column, mat, chrome, timber})
+    furniture(shape, { mesh, pad, ball, tube, column, mat, chrome, timber })
   } else if (shape === 'crescent' || shape === 'halo') {
     const leather = shape === 'crescent'
     const frame = leather ? timber : chrome
@@ -371,6 +371,11 @@ export function studio(host, object) {
   resize()
   return {
     draw,
+    adjust(design) {
+      group.scale.x = design.scale
+      mat.color.setHex(design.color)
+      draw()
+    },
     group,
     canvas: renderer.domElement,
     dispose() {

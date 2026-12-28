@@ -2,7 +2,10 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
     <title>Forma · Furniture discovery</title>
     <style>
       .stage video {
@@ -37,9 +40,20 @@
     </header>
     <main id="space">
       <div id="board" aria-label="Furniture reference board"></div>
+      <div id="referenceActions" hidden>
+        <button id="details" aria-label="Piece details">
+          <i data-lucide="ellipsis"></i>
+        </button>
+        <button id="mixPiece">Combine</button>
+        <button id="viewPiece" class="primary">
+          <i data-lucide="box"></i>View in 3D
+        </button>
+      </div>
       <div id="toolbar">
         <button id="add"><i data-lucide="plus"></i>Furniture</button>
-        <button id="style"><i data-lucide="palette"></i>Palette & mood</button>
+        <button id="style" aria-label="Palette & mood">
+          <i data-lucide="palette"></i><span>Palette & mood</span>
+        </button>
         <button id="combine"><i data-lucide="layers"></i>Combine</button>
         <button id="design" hidden><i data-lucide="sparkles"></i>Design</button>
         <button id="compare" class="primary">
