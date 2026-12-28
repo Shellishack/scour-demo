@@ -11,19 +11,6 @@
         object-fit: contain;
         pointer-events: none;
       }
-      #jump {
-        display: none;
-      }
-      @media (max-width: 1150px) {
-        #jump {
-          display: flex;
-        }
-        #space #tools {
-          left: 50%;
-          transform: translateX(-50%);
-          bottom: 12px;
-        }
-      }
     </style>
     <link rel="stylesheet" href="/studio.css" />
   </head>
@@ -37,7 +24,7 @@
       </div>
       <nav>
         <button id="canvas" class="active">
-          <i data-lucide="workflow"></i>Canvas</button
+          <i data-lucide="layout-grid"></i>Board</button
         ><button id="feed"><i data-lucide="play-square"></i>Reels</button
         ><button id="saved">
           <i data-lucide="bookmark"></i>Saved <span id="count">0</span>
@@ -49,71 +36,27 @@
       <div class="avatar">ES</div>
     </header>
     <main id="space">
-      <div id="board">
-        <svg
-          id="links"
-          aria-hidden="true"
-          width="1530"
-          height="700"
-          viewBox="0 0 1530 700"
-        >
-          <path
-            d="M315 239 C367 239 347 325 405 325 M315 532 C365 532 351 355 405 355 M901 340 C946 340 942 264 988 264 M1258 264 C1310 264 1294 365 1343 365"
-          />
-        </svg>
-        <div id="intro">
-          <small>PROJECT 01 &nbsp; / &nbsp; DISCOVERY</small>
-          <h1>Find your aesthetic.</h1>
-          <p>Pick what draws you in. Your next pieces will adapt.</p>
-        </div>
-        <section id="words">
-          <small>01 &nbsp; DIRECTION <em>Optional</em></small>
-          <h2>What feels right?</h2>
-          <div id="pills"></div>
-        </section>
-        <section id="palette">
-          <small>02 &nbsp; PALETTE <em>Optional</em></small>
-          <h2>Choose a palette</h2>
-          <div id="colors"></div>
-        </section>
-        <section id="compare">
-          <small>03 &nbsp; VISUAL PAIR <em id="round"></em></small>
-          <h2>Which would you keep?</h2>
-          <div id="pair"></div>
-          <div class="actions">
-            <button id="undo"><i data-lucide="undo-2"></i>Undo</button
-            ><button id="skip">Neither</button><button id="both">Both</button>
-          </div>
-        </section>
-        <section id="model">
-          <small>04 &nbsp; 3D STUDY <em id="modelLabel">Preview</em></small>
-          <div id="preview"></div>
-          <h2 id="modelName"></h2>
-          <p id="reason"></p>
-          <button class="primary" id="explore">
-            Explore in 3D <i data-lucide="arrow-up-right"></i>
-          </button>
-        </section>
-        <section id="next">
-          <small>05 &nbsp; REELS</small>
-          <h2>Watch & save</h2>
-          <p>Swipe through your picks.</p>
-          <button id="watch" class="primary">
-            Play reels <i data-lucide="play"></i>
-          </button>
-        </section>
+      <div id="board" aria-label="Furniture reference board"></div>
+      <div id="toolbar">
+        <button id="add"><i data-lucide="plus"></i>Add reference</button>
+        <button id="style"><i data-lucide="palette"></i>Palette & mood</button>
+        <button id="compare" class="primary">
+          <i data-lucide="columns-2"></i>Compare
+        </button>
       </div>
       <div id="tools">
         <button id="minus" aria-label="Zoom out">
-          <i data-lucide="minus"></i></button
-        ><button id="fit" aria-label="Fit canvas">100%</button
-        ><button id="plus" aria-label="Zoom in">
-          <i data-lucide="plus"></i></button
-        ><button id="home" aria-label="Center canvas">
-          <i data-lucide="maximize"></i></button
-        ><button id="jump">3D study <i data-lucide="arrow-right"></i></button>
+          <i data-lucide="minus"></i>
+        </button>
+        <button id="fit" aria-label="Fit canvas">100%</button>
+        <button id="plus" aria-label="Zoom in">
+          <i data-lucide="plus"></i>
+        </button>
+        <button id="home" aria-label="Center canvas">
+          <i data-lucide="maximize"></i>
+        </button>
       </div>
-      <aside><i data-lucide="hand"></i>Drag to move · Scroll to zoom</aside>
+      <aside>Drag references to arrange · Scroll to zoom</aside>
     </main>
     <dialog id="panel">
       <button id="close" aria-label="Close"><i data-lucide="x"></i></button>

@@ -16,9 +16,18 @@ npm run develop --prefix cms
 
 Run setup once. It creates local secrets and the upload folder. Strapi seeds the twelve pieces and exposes read-only catalog access on loopback. Open http://127.0.0.1:1337/admin to administer names, materials and finishes. Keep the slot numbers fixed. The frontend fetches this catalog through the Next.js API.
 
+## Electron and local Codex
+
+The browser demo uses the included furniture images and procedural 3D studies. Generation is available only in the Electron window with a local Codex CLI connection.
+
+1. Install Node.js, npm and the Codex CLI. Run `codex login` and check `codex login status`.
+2. From the repository root, run `npm ci` and `npm run build`.
+3. Stop any standalone server on port 3037. Run `npm run desktop` to start Electron and its local server.
+4. Open a reference, choose **Explore in 3D**, then **Generate**. Choose an image or a 3D variation. Set `FORMA_CODEX_MODEL` if your account uses a different model.
+
 ## Explore
 
-- Drag the dotted background and scroll to zoom. Choose either image, both or neither. The optional palette and direction selections influence the ranking.
+- Drag the background to pan, scroll to zoom, and move individual references by dragging them. Select a reference to inspect, resize, save or remove it. Use Compare to pick either image, both or neither. Direction and palette choices are optional.
 - Taste profile shows recommendations, lets you remove individual signals and supports resetting the session. Selections are saved in browser local storage.
 - Explore in 3D lets you rotate a study, change its proportions and finish, or record a six-second WebM. Reels animate the model and play a recorded loop when ready. Swipe right to save and left to pass.
 - Generate calls the local Codex CLI on demand. Install and sign into Codex first. Set `FORMA_CODEX_MODEL` to a model available in your account. Image generation requires the CLI's built-in image tool. The 3D path uses the selected image and a constrained JSON description of one of the twelve shapes. The renderer builds the geometry locally without evaluating generated JavaScript. Generated images and intermediate files stay under the ignored .local directory. Generation transmits the selected reference and brief to Codex. Run this service only on a trusted local machine.

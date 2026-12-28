@@ -66,12 +66,18 @@ function runCodex(folder, params, prompt) {
 export async function POST(request) {
   const host = request.headers.get('host')
   if (
+    !process.env.FORMA_DESKTOP_TOKEN ||
+    request.headers.get('x-forma-desktop') !==
+      process.env.FORMA_DESKTOP_TOKEN ||
     !/^127\.0\.0\.1:\d+$/.test(host) ||
     request.headers.get('origin') !== 'http://' + host ||
     !request.headers.get('content-type')?.startsWith('application/json')
   ) {
     return Response.json(
-      { error: 'Generation is available only in the local studio.' },
+      {
+        error:
+          'Generation requires the Electron app and a local Codex CLI harness.',
+      },
       { status: 403 },
     )
   }

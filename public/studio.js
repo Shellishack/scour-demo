@@ -19,13 +19,10 @@ let zoom = 1,
   x = 0,
   y = 0,
   pan,
-  active,
   viewer,
-  preview,
   stopReel,
   ranking,
-  pair,
-  modelId
+  pair
 const photo = (id) =>
   '<span class="photo" style="background-position:' +
   ((id % 4) * 100) / 3 +
@@ -60,30 +57,30 @@ function transform() {
     'translate(' + x + 'px,' + y + 'px) scale(' + zoom + ')'
   $('fit').textContent = Math.round(zoom * 100) + '%'
 }
+const initialBoard = [
+  [0, 0, 0, 355],
+  [4, 0, 337, 355],
+  [10, 380, 0, 480],
+  [7, 380, 451, 275],
+  [9, 680, 451, 180],
+  [2, 885, 0, 335],
+  [6, 885, 322, 335],
+]
+state.board ??= initialBoard.map(([id, x, y, width]) => ({ id, x, y, width }))
 function fit() {
-  $('jump').textContent = '3D study'
+  const refs = state.board
+  const minX = Math.min(...refs.map((r) => r.x), 0)
+  const minY = Math.min(...refs.map((r) => r.y), 0)
+  const maxX = Math.max(...refs.map((r) => r.x + r.width), 1)
+  const maxY = Math.max(...refs.map((r) => r.y + (r.width * 341) / 384), 1)
+  const area = space.clientHeight - (space.clientWidth < 850 ? 150 : 90)
   zoom = Math.min(
     1.15,
-    (space.clientWidth - 46) / 1530,
-    (space.clientHeight - 70) / 700,
+    (space.clientWidth - 44) / (maxX - minX),
+    (area - 36) / (maxY - minY),
   )
-  if (space.clientWidth < 1150) {
-    const mobile = space.clientWidth < 690
-    zoom = Math.min(
-      0.94,
-      (space.clientWidth - 32) / (mobile ? 496 : 896),
-      (space.clientHeight - 90) / 700,
-    )
-    x =
-      (space.clientWidth - (mobile ? 496 : 896) * zoom) / 2 -
-      (mobile ? 405 : 15) * zoom
-    y = Math.max(8, (space.clientHeight - 700 * zoom - 75) / 2)
-    if (mobile)
-      y = Math.max(12, (space.clientHeight - 450 * zoom) / 2 - 30) - 141 * zoom
-  } else {
-    x = (space.clientWidth - 1530 * zoom) / 2
-    y = (space.clientHeight - 700 * zoom) / 2 - 10
-  }
+  x = (space.clientWidth - (maxX + minX) * zoom) / 2
+  y = (area - (maxY + minY) * zoom) / 2
   transform()
 }
 function scale(f, cx = space.clientWidth / 2, cy = space.clientHeight / 2) {
@@ -102,30 +99,56 @@ space.onwheel = (e) => {
   )
 }
 space.onpointerdown = (e) => {
-  if (e.target.closest('button,#tools')) return
-  pan = [e.clientX - x, e.clientY - y]
+  if (e.target.closest('#toolbar,#tools')) return
+  const el = e.target.closest('.reference')
+  const ref = el && state.board.find((r) => r.id === Number(el.dataset.id))
+  pan = {
+    el,
+    ref,
+    startX: e.clientX,
+    startY: e.clientY,
+    x: ref?.x ?? x,
+    y: ref?.y ?? y,
+    moved: false,
+  }
   space.setPointerCapture(e.pointerId)
 }
 space.onpointermove = (e) => {
-  if (pan) {
-    x = e.clientX - pan[0]
-    y = e.clientY - pan[1]
+  if (!pan) return
+  const dx = e.clientX - pan.startX,
+    dy = e.clientY - pan.startY
+  if (!pan.moved && Math.hypot(dx, dy) < 4) return
+  pan.moved = true
+  if (pan.ref) {
+    pan.ref.x = pan.x + dx / zoom
+    pan.ref.y = pan.y + dy / zoom
+    pan.el.style.left = pan.ref.x + 'px'
+    pan.el.style.top = pan.ref.y + 'px'
+    pan.el.style.zIndex = 2
+  } else {
+    x = pan.x + dx
+    y = pan.y + dy
     transform()
   }
 }
-space.onpointerup = space.onpointercancel = () => (pan = null)
+space.onpointerup = (e) => {
+  if (!pan) return
+  const { ref, moved } = pan
+  pan = null
+  if (!ref) return
+  if (moved) {
+    state.board = state.board.filter((r) => r !== ref).concat(ref)
+    save()
+    drawBoard()
+  } else inspect(ref.id)
+}
+space.onpointercancel = () => {
+  pan = null
+  drawBoard()
+}
 $('minus').onclick = () => scale(0.85)
 $('plus').onclick = () => scale(1.18)
 $('fit').onclick = $('home').onclick = $('canvas').onclick = fit
-$('jump').onclick = () => {
-  const target = x + 1120 * zoom > space.clientWidth ? 'model' : 'compare'
-  if (target === 'compare') return fit()
-  $('jump').textContent = target === 'model' ? 'Back to pairs' : '3D study'
-  const node = $(target)
-  x = space.clientWidth / 2 - (node.offsetLeft + node.offsetWidth / 2) * zoom
-  y = space.clientHeight / 2 - (node.offsetTop + node.offsetHeight / 2) * zoom
-  transform()
-}
 window.addEventListener('resize', fit)
 fit()
 function record(entries) {
@@ -138,55 +161,121 @@ function refresh() {
   const result = recommend(catalog, history, state.words, state.palette)
   ranking = result.scores
   pair = result.pair
-  $('round').textContent =
-    'Pair ' +
-    String(
-      state.history.filter((e) => e[0].kind === 'pair').length + 1,
-    ).padStart(2, '0')
   $('count').textContent = state.saved.length
-  $('pills').innerHTML = words
+  drawBoard()
+}
+function drawBoard() {
+  board.innerHTML = state.board
     .map(
-      (w, i) =>
-        '<button data-word="' +
-        i +
-        '" class="' +
-        (state.words.includes(i) ? 'chosen' : '') +
-        '">' +
-        w +
-        '</button>',
-    )
-    .join('')
-  $('colors').innerHTML = palettes
-    .map(
-      ([name, ...colors], i) =>
-        '<button data-palette="' +
-        i +
+      ({ id, x, y, width }) =>
+        '<button class="reference" data-id="' +
+        id +
         '" aria-label="' +
-        name +
-        '" title="' +
-        name +
-        '" class="' +
-        (state.palette === i ? 'chosen' : '') +
-        '">' +
-        colors.map((c) => '<i style="background:' + c + '"></i>').join('') +
+        catalog[id].name +
+        '" style="left:' +
+        x +
+        'px;top:' +
+        y +
+        'px;width:' +
+        width +
+        'px">' +
+        photo(id) +
+        '<span class="label">' +
+        catalog[id].name +
+        '</span>' +
+        (state.saved.includes(id)
+          ? '<span class="pin"><i data-lucide="bookmark"></i></span>'
+          : '') +
         '</button>',
     )
     .join('')
-  $('pair').innerHTML = pair.map((id) => card(id, 'pick')).join('')
-  $('undo').disabled = !history.length
-  modelId = ranking.find((o) => !o.seen)?.id ?? ranking[0].id
-  $('modelName').textContent = catalog[modelId].name
-  $('reason').textContent = history.length
-    ? 'A new match based on your choices.'
-    : 'A starting point for your collection.'
-  $('modelLabel').textContent = state.models[modelId] ? 'Custom' : 'Preview'
-  preview?.dispose()
-  try {
-    preview = studio($('preview'), model(modelId))
-  } catch {
-    $('preview').innerHTML = photo(modelId)
-  }
   icons()
+}
+function addReference(id) {
+  const exists = state.board.find((r) => r.id === id)
+  if (exists) {
+    x = space.clientWidth / 2 - (exists.x + exists.width / 2) * zoom
+    y = space.clientHeight / 2 - (exists.y + exists.width * 0.44) * zoom
+    transform()
+  } else {
+    const width = 280
+    const right = Math.max(0, ...state.board.map((r) => r.x + r.width))
+    state.board.push({ id, x: right + 24, y: 0, width })
+    save()
+    fit()
+  }
+  panel.close()
+}
+function inspect(id) {
+  const ref = state.board.find((r) => r.id === id)
+  open(
+    '<small>' +
+      catalog[id].material +
+      '</small><h2>' +
+      catalog[id].name +
+      '</h2><div class="reference-photo">' +
+      photo(id) +
+      '</div><div class="bar"><button id="savePiece">' +
+      (state.saved.includes(id) ? 'Saved' : 'Save') +
+      '</button><button id="generate">Generate</button><button id="explore" class="primary">Explore in 3D</button></div><div class="bar"><label>Size <input type="range" min="140" max="720" id="size" value="' +
+      ref.width +
+      '"></label><button id="removeRef">Remove from board</button></div>',
+  )
+  $('size').oninput = () => {
+    ref.width = Number($('size').value)
+    save()
+    drawBoard()
+  }
+  $('savePiece').onclick = () => bookmark(id)
+  $('generate').onclick = () => generate(id)
+  $('explore').onclick = () => study(id)
+  $('removeRef').onclick = () => {
+    state.board = state.board.filter((r) => r !== ref)
+    save()
+    panel.close()
+  }
+}
+$('add').onclick = () =>
+  open(
+    '<small>FURNITURE LIBRARY</small><h2>Add a reference</h2><p>Pick a piece to place it on your board or find it on the canvas.</p><div class="grid">' +
+      ranking.map(({ id }) => card(id, 'add')).join('') +
+      '</div>',
+  )
+$('style').onclick = () => {
+  open(
+    '<small>OPTIONAL</small><h2>Palette & mood</h2><div id="pills">' +
+      words
+        .map(
+          (word, i) =>
+            '<button data-word="' +
+            i +
+            '" class="' +
+            (state.words.includes(i) ? 'chosen' : '') +
+            '">' +
+            word +
+            '</button>',
+        )
+        .join('') +
+      '</div><div id="colors">' +
+      palettes
+        .map(
+          ([name, ...colors], i) =>
+            '<button data-palette="' +
+            i +
+            '" aria-label="' +
+            name +
+            '" title="' +
+            name +
+            '" class="' +
+            (state.palette === i ? 'chosen' : '') +
+            '">' +
+            colors.map((c) => '<i style="background:' + c + '"></i>').join('') +
+            '</button>',
+        )
+        .join('') +
+      '</div><button class="primary" id="done">Done</button>',
+  )
+  $('done').onclick = () => panel.close()
 }
 function model(id) {
   return { ...catalog[id], ...state.models[id] }
@@ -200,14 +289,29 @@ function choose(ids) {
     })),
   )
   if (state.history.filter((e) => e[0].kind === 'pair').length === 6) profile()
+  else compare()
 }
-$('both').onclick = () => choose(pair)
-$('skip').onclick = () => choose([])
-$('undo').onclick = () => {
-  state.history.pop()
-  save()
-  refresh()
+function compare() {
+  const round = state.history.filter((e) => e[0].kind === 'pair').length + 1
+  open(
+    '<small>PAIR ' +
+      String(round).padStart(2, '0') +
+      '</small><h2>Which would you keep?</h2><div id="pair">' +
+      pair.map((id) => card(id, 'pick')).join('') +
+      '</div><div class="actions"><button id="undo">Undo</button><button id="skip">Neither</button><button id="both">Both</button></div>',
+  )
+  $('both').onclick = () => choose(pair)
+  $('skip').onclick = () => choose([])
+  $('undo').disabled = !state.history.some((e) => e[0].kind === 'pair')
+  $('undo').onclick = () => {
+    const index = state.history.findLastIndex((e) => e[0].kind === 'pair')
+    state.history.splice(index, 1)
+    save()
+    refresh()
+    compare()
+  }
 }
+$('compare').onclick = compare
 function open(html) {
   stopReel?.()
   stopReel = null
@@ -232,7 +336,7 @@ function profile() {
   const seen = choices.length
   const grid = ranking
     .slice(0, 6)
-    .map(({ id }) => card(id, 'view'))
+    .map(({ id }) => card(id, 'add'))
     .join('')
   open(
     '<small>TASTE PROFILE</small><h2>Your collection</h2><p>' +
@@ -277,7 +381,7 @@ $('saved').onclick = () =>
   open(
     '<small>COLLECTION</small><h2>Saved pieces</h2><p>' +
       (state.saved.length
-        ? 'Select a piece to open its 3D study.'
+        ? 'Select a piece to find it on the board.'
         : 'Save pieces in the 3D viewer or reels to collect them here.') +
       '</p><div class="grid">' +
       state.saved.map((id) => card(id, 'view')).join('') +
@@ -299,7 +403,7 @@ function study(id) {
   open(
     '<small>3D STUDY</small><h2>' +
       catalog[id].name +
-      '</h2><div class="stage" id="stage"></div><p>Drag to rotate. Adjust the proportions or generate a new concept with Codex.</p><div class="bar"><button id="savePiece">' +
+      '</h2><div class="stage" id="stage"></div><p>Drag to rotate. Adjust the proportions and finish, or render a short video.</p><div class="bar"><button id="savePiece">' +
       (state.saved.includes(id) ? 'Saved' : 'Save') +
       '</button><button id="render">Render clip</button><button id="generate" class="primary">Generate</button></div><div class="bar"><label>Width <input id="width" type="range" min="70" max="140" value="' +
       (model(id).scale || 1) * 100 +
@@ -339,8 +443,13 @@ function study(id) {
   }
   $('width').onchange = $('finish').onchange = customize
 }
-$('explore').onclick = () => study(modelId)
 async function generate(id) {
+  if (!window.formaDesktop) {
+    open(
+      '<small>DESKTOP GENERATION</small><h2>Connect a local harness</h2><p>Image and 3D generation require a local Codex CLI connection. This web demo uses the included studies.</p><a class="setup" href="https://github.com/Shellishack/scour-demo#electron-and-local-codex" target="_blank" rel="noopener noreferrer">Try the Electron build on GitHub ↗</a>',
+    )
+    return
+  }
   open(
     '<small>CODEX CLI</small><h2>Generate a study</h2><p>Start with a furniture image or use the selected reference to create a parametric 3D variation. Generation uses your local Codex account.</p>' +
       photo(id) +
@@ -524,10 +633,11 @@ function reels() {
   }
   next(0)
 }
-$('feed').onclick = $('watch').onclick = reels
+$('feed').onclick = reels
 document.addEventListener('click', (e) => {
   const d = e.target.closest('button')?.dataset
   if (!d) return
+  if (d.add !== undefined) return addReference(+d.add)
   if (d.word !== undefined) {
     const i = +d.word
     state.words = state.words.includes(i)
@@ -546,13 +656,20 @@ document.addEventListener('click', (e) => {
   } else return
   save()
   refresh()
+  if (d.word !== undefined || d.palette !== undefined) $('style').onclick()
 })
 const sheet = new Image()
 sheet.src = '/studies.png'
 async function loadVector(id) {
   const image = state.images[id] ? new Image() : sheet
   if (image !== sheet) image.src = '/generated/' + state.images[id]
-  await image.decode()
+  try {
+    await image.decode()
+  } catch {
+    if (image === sheet) throw Error('Unable to load the reference library')
+    delete state.images[id]
+    return loadVector(id)
+  }
   const c = document.createElement('canvas')
   c.width = c.height = 32
   const ctx = c.getContext('2d')
