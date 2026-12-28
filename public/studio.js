@@ -478,8 +478,12 @@ function focusPiece(id) {
       id < 0 ? 'Piece details' : state.saved.includes(id) ? 'Unsave' : 'Save',
     )
     $('details').setAttribute('aria-pressed', state.saved.includes(id))
-    $('viewPiece').lastChild.textContent =
-      piece(id).file && !model(id).parts ? 'Generate 3D' : 'View in 3D'
+    $('mixPiece').hidden = !!piece(id).marketUrl
+    $('viewPiece').lastChild.textContent = piece(id).marketUrl
+      ? 'View photo'
+      : piece(id).file && !model(id).parts
+        ? 'Generate 3D'
+        : 'View in 3D'
   }
   drawBoard()
 }
@@ -491,9 +495,11 @@ $('details').onclick = () => {
 }
 $('mixPiece').onclick = () => recipe([focused], piece(focused).sources)
 $('viewPiece').onclick = () =>
-  piece(focused).file && !model(focused).parts
-    ? generate(focused)
-    : study(focused)
+  piece(focused).marketUrl
+    ? inspect(focused)
+    : piece(focused).file && !model(focused).parts
+      ? generate(focused)
+      : study(focused)
 let selection = null
 function selectReferences(ids) {
   focused = null
@@ -507,6 +513,8 @@ function selectReferences(ids) {
   drawBoard()
 }
 function toggleReference(id) {
+  if (piece(id).marketUrl)
+    return showMessage('Choose a studio item for 3D combinations.')
   if (selection.has(id)) selection.delete(id)
   else if (selection.size < 3) selection.add(id)
   else return showMessage('Remove a reference to select another.')
@@ -587,15 +595,73 @@ function projectPicker(returnToGallery = false) {
 }
 $('projects').onclick = () => projectPicker()
 $('browse').onclick = $('add').onclick = () => gallery()
+function exploreTabs(isReel) {
+  const tabs = document.createElement('div')
+  tabs.className = 'exploreTabs'
+  tabs.setAttribute('role', 'group')
+  tabs.setAttribute('aria-label', 'Explore')
+  tabs.innerHTML =
+    '<button aria-pressed="' +
+    !isReel +
+    '"><i data-lucide="layout-grid"></i>Gallery</button><button aria-pressed="' +
+    isReel +
+    '"><i data-lucide="play"></i>Reels</button>'
+  if (isReel) tabs.firstChild.onclick = () => gallery()
+  else tabs.lastChild.onclick = reels
+  content.prepend(tabs)
+  panel.scrollTop = 0
+  icons()
+}
+let galleryCategory = 'All'
+const importedPages = new Map()
+function importScourPage(html) {
+  // Template contents stay inert. Only extract text and validated public URLs.
+  const template = document.createElement('template')
+  template.innerHTML = html
+  const items = new Map()
+  for (const img of template.content.querySelectorAll('a[href] img[alt]')) {
+    const image = img.getAttribute('src') || ''
+    if (
+      !/^https:\/\/files\.scour\.design\/variants\/[\w-]+\/[\w-]+$/.test(image)
+    )
+      continue
+    let url
+    try {
+      url = new URL(
+        img.closest('a').getAttribute('href'),
+        'https://scour.design',
+      )
+    } catch {
+      continue
+    }
+    if (
+      url.origin !== 'https://scour.design' ||
+      !/^\/products\/[\w%-]+$/.test(url.pathname)
+    )
+      continue
+    const name = img.alt
+      .replace(/[<>"&]/g, '')
+      .trim()
+      .slice(0, 140)
+    const marketUrl = url.origin + url.pathname
+    if (name) items.set(marketUrl, { name, image, marketUrl })
+  }
+  return [...items.values()]
+}
 function gallery() {
-  const categories = ['All', ...new Set(catalog.map((item) => item.category))]
-  open(`<h2>Explore</h2>
+  const categories = [
+    'All',
+    'Scour',
+    ...new Set(catalog.map((item) => item.category)),
+  ]
+  open(`
  <button id="destination"><i data-lucide="folder"></i><strong></strong><i data-lucide="chevron-down"></i></button>
- <p>Collect an item or tap what you like to add it to this board.</p>
  <div id="categories" aria-label="Furniture categories"></div>
+ <div id="market"></div>
  <div class="grid" id="library"></div>
  <div id="galleryFooter"><button id="toBoard">View board</button><button id="toMix" class="primary">Combine</button></div>`)
   panel.className = 'galleryPanel'
+  exploreTabs(false)
   $('destination').querySelector('strong').textContent = active.name
   $('destination').onclick = () => projectPicker(true)
   $('toBoard').onclick = () => {
@@ -608,6 +674,106 @@ function gallery() {
     $('toMix').disabled = !state.board.some((r) => r.id >= 0)
   }
   function show(category) {
+    galleryCategory = category
+    const market = $('market')
+    market.replaceChildren()
+    if (category === 'All' || category === 'Scour') {
+      market.innerHTML =
+        '<div class="sourceLine"><strong>Scour</strong><select aria-label="Scour category"><option value="tables">Tables · Asia</option><option value="seating">Seating</option><option value="storage">Storage</option><option value="lighting">Lighting</option><option value="decor">Decor</option><option value="outdoor">Outdoor</option></select><a target="_blank" rel="noopener noreferrer">Browse ↗</a></div><small role="status"></small><div class="marketGrid"></div><button class="more">Load more</button>'
+      const select = market.querySelector('select'),
+        status = market.querySelector('small'),
+        grid = market.querySelector('.marketGrid'),
+        more = market.querySelector('.more'),
+        link = market.querySelector('a')
+      let request = 0
+      const importer = document.createElement('details')
+      importer.innerHTML =
+        '<summary>Import saved results</summary><p>Save a Scour results page as HTML only. Choose the file to show its photos in this category for this session.</p><input type="file" accept=".html,.htm" aria-label="Scour results HTML">'
+      more.after(importer)
+      importer.querySelector('input').onchange = async (e) => {
+        const file = e.target.files[0]
+        const section = select.value
+        if (!file) return
+        if (file.size > 10000000)
+          return showMessage('Choose a page under 10 MB.')
+        const items = importScourPage(await file.text())
+        if (!items.length)
+          return showMessage('No Scour listings found. Save as HTML only.')
+        importedPages.set(section, items)
+        importer.open = false
+        if (section === select.value) load(1)
+      }
+      async function load(page) {
+        const current = ++request
+        if (page === 1) grid.replaceChildren()
+        more.hidden = true
+        link.href = 'https://scour.design/' + select.value
+        status.textContent = 'Loading Scour…'
+        try {
+          const imported = importedPages.get(select.value)
+          const response = imported
+            ? null
+            : await fetch(
+                '/api/scour?section=' + select.value + '&page=' + page,
+              )
+          if (response && !response.ok) throw Error()
+          const data = imported
+            ? { items: imported, url: link.href }
+            : await response.json()
+          if (current !== request || !grid.isConnected) return
+          link.href = data.url
+          status.textContent = imported
+            ? imported.length + ' imported listings'
+            : data.live
+              ? 'Live catalog'
+              : data.items.length
+                ? '8 sample listings · Live feed unavailable'
+                : 'Live feed unavailable · Open Scour to browse'
+          for (const item of data.items) {
+            const tile = document.createElement('article')
+            tile.innerHTML =
+              '<a class="piece" target="_blank" rel="noopener noreferrer"><img loading="lazy" referrerpolicy="no-referrer"><strong></strong></a><button class="collect"></button>'
+            tile.querySelector('a').href = item.marketUrl
+            const img = tile.querySelector('img')
+            img.src = item.image
+            img.alt = item.name
+            tile.querySelector('strong').textContent = item.name
+            const button = tile.querySelector('button')
+            const find = () =>
+              state.board.find((r) => r.marketUrl === item.marketUrl)
+            function sync() {
+              const saved = !!find()
+              button.textContent = saved ? '✓ On board' : '+ Collect item'
+              button.setAttribute(
+                'aria-label',
+                (saved ? 'View ' : 'Collect ') + item.name,
+              )
+              button.setAttribute('aria-pressed', saved)
+            }
+            button.onclick = () => {
+              if (find()) return addReference(find().id)
+              placeReference(Math.min(0, ...state.board.map((r) => r.id)) - 1, {
+                ...item,
+                material: 'Scour · Photo reference',
+              })
+              sync()
+              update()
+            }
+            sync()
+            grid.append(tile)
+          }
+          more.hidden = !data.more
+          more.onclick = () => load(page + 1)
+        } catch {
+          if (current === request)
+            status.textContent = 'Catalog unavailable · Open Scour to browse'
+        }
+      }
+      select.onchange = () => load(1)
+      load(1)
+      if (category === 'All')
+        market.insertAdjacentHTML('beforeend', '<h3>Studio collection</h3>')
+    }
     for (const button of $('categories').children)
       button.setAttribute('aria-pressed', button.textContent === category)
     $('library').replaceChildren()
@@ -666,7 +832,7 @@ function gallery() {
     b.onclick = () => show(category)
     $('categories').append(b)
   }
-  show('All')
+  show(galleryCategory)
   update()
 }
 function recipe(ids = [], previous) {
@@ -771,11 +937,12 @@ function recipe(ids = [], previous) {
     addReference(id)
   }
 }
-function placeReference(id) {
+function placeReference(id, details = {}) {
   if (state.board.some((ref) => ref.id === id)) return
   const right = Math.max(0, ...state.board.map((r) => r.x + r.width))
   const start = state.board.length ? right + 24 : 0
   state.board.push({
+    ...details,
     id,
     x: start,
     y: 0,
@@ -829,7 +996,13 @@ function inspect(id) {
   if (id < 0) $('savePiece').remove()
   else $('savePiece').onclick = () => bookmark(id)
   $('generate').onclick = () => generate(id)
-  if (ref.file && !model(id).parts) {
+  if (ref.marketUrl) {
+    mix.remove()
+    $('generate').remove()
+    $('explore').textContent = 'Open on Scour ↗'
+    $('explore').onclick = () =>
+      window.open(ref.marketUrl, '_blank', 'noopener,noreferrer')
+  } else if (ref.file && !model(id).parts) {
     $('generate').textContent = 'Vary image'
     $('explore').textContent = 'Generate 3D'
     $('explore').onclick = () => generate(id)
@@ -1413,6 +1586,7 @@ function reels() {
         '</button><button id="forward" class="primary">Next</button></div>',
     )
     panel.className = 'reelPanel'
+    exploreTabs(true)
     const stage = $('stage')
     if (mobile.matches) {
       content.querySelector('small').innerHTML =
@@ -1430,7 +1604,8 @@ function reels() {
       )
       $('backBoard').onclick = () => panel.close()
       $('reelSaved').onclick = () => $('saved').click()
-      $('nextReel').onclick = () => next(0)
+      $('nextReel').innerHTML = '<i data-lucide="compass"></i>Explore'
+      $('nextReel').onclick = () => gallery()
       $('reel3d').setAttribute('aria-label', 'Edit')
       $('savePiece').setAttribute(
         'aria-label',
@@ -1548,7 +1723,6 @@ function reels() {
   }
   next(0)
 }
-$('feed').onclick = reels
 $('rooms').onclick = () => showRoom()
 function showRoom(first) {
   open(`<div class="roomTitle">Room study</div>

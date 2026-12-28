@@ -48,7 +48,15 @@ app.whenReady().then(async () => {
         contents.send('forma-export', state === 'completed' ? file : null)
     })
   })
-  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (
+      /^https:\/\/scour\.design\/(products\/|tables\b|seating\b|storage\b|lighting\b|decor\b|outdoor\b)/.test(
+        url,
+      )
+    )
+      require('electron').shell.openExternal(url)
+    return { action: 'deny' }
+  })
   win.webContents.on('will-navigate', (event, url) => {
     if (new URL(url).origin !== origin) event.preventDefault()
   })
