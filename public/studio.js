@@ -61,6 +61,7 @@ function transform() {
   $('fit').textContent = Math.round(zoom * 100) + '%'
 }
 function fit() {
+  $('jump').textContent = '3D study'
   zoom = Math.min(
     1.15,
     (space.clientWidth - 46) / 1530,
@@ -71,7 +72,7 @@ function fit() {
     zoom = Math.min(
       0.94,
       (space.clientWidth - 32) / (mobile ? 496 : 896),
-      (space.clientHeight - 110) / 620,
+      (space.clientHeight - 90) / 700,
     )
     x =
       (space.clientWidth - (mobile ? 496 : 896) * zoom) / 2 -
@@ -118,6 +119,7 @@ $('plus').onclick = () => scale(1.18)
 $('fit').onclick = $('home').onclick = $('canvas').onclick = fit
 $('jump').onclick = () => {
   const target = x + 1120 * zoom > space.clientWidth ? 'model' : 'compare'
+  if (target === 'compare') return fit()
   $('jump').textContent = target === 'model' ? 'Back to pairs' : '3D study'
   const node = $(target)
   x = space.clientWidth / 2 - (node.offsetLeft + node.offsetWidth / 2) * zoom
