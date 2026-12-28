@@ -1,3 +1,5 @@
+import { catalog } from './taste.mjs'
+import { surfaceFor } from './preview.mjs'
 import * as T from '/vendor/three.module.js'
 import { furniture } from './furniture.mjs'
 import { RoundedBoxGeometry } from '/vendor/RoundedBoxGeometry.js'
@@ -239,7 +241,7 @@ export function studio(host, object) {
   return {
     draw,
     startAngle,
-    referenceModel: !!study,
+    referenceModel: !!study || !!object.sources,
     adjust(design) {
       group.scale.x = design.scale
       if (contact) {
@@ -593,20 +595,37 @@ export function buildPiece(group, object, draw) {
       orbit: { yaw: -0.13, pitch: 0.13, base: 0xd6a04f, original: 0xc4944d },
     }[shape]
   const finishes = new Set([mat])
-  if (study) {
+  const surface = Number.isInteger(object.textureId)
+    ? surfaceFor(catalog[object.textureId])
+    : null
+  if (study || surface) {
     const materials = new Set(group.children.map((o) => o.material))
     for (const m of materials) if (m.userData.finish) finishes.add(m)
-    for (const m of finishes)
-      m.color.setHex(color === study.original ? study.base : color)
-    if (study.crop) {
+    if (surface && !materials.has(mat)) {
+      const main = [...materials].find((m) => m.isMeshStandardMaterial)
+      if (main) finishes.add(main)
+    }
+    for (const m of finishes) {
+      m.color.setHex(
+        study && !surface && color === study.original ? study.base : color,
+      )
+      if (surface) {
+        m.roughness = surface.roughness
+        m.metalness = surface.metalness
+      }
+    }
+    if (surface || study.crop) {
       const image = new Image()
       cancelTexture = () => {
         image.onload = null
       }
       image.onload = () => {
         for (const m of materials) {
+          if (surface && m.userData.linen) continue
           if (!m.userData.linen && !finishes.has(m)) continue
-          const crop = m.userData.linen ? [0.45, 0.609, 0.26, 0.1] : study.crop
+          const crop = m.userData.linen
+            ? [0.45, 0.609, 0.26, 0.1]
+            : (surface?.crop ?? study.crop)
           const map = materialSample(image, { crop })
           const ctx = map.image.getContext('2d')
           const pixels = ctx.getImageData(0, 0, 256, 256),
@@ -637,7 +656,7 @@ export function buildPiece(group, object, draw) {
         }
         draw()
       }
-      image.src = object.photo || '/studies.png'
+      image.src = surface?.src || object.photo || '/studies.png'
     }
   }
   return { study, finishes, cancel: cancelTexture }

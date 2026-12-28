@@ -22,13 +22,12 @@
       <div class="brand">
         <span class="mark"><i></i><i></i><i></i></span>Forma
       </div>
-      <div class="project">
-        <span>Projects</span> <b>/</b> <strong>Living room</strong>
-      </div>
+      <button id="projects" class="project" aria-label="Switch project"><strong id="projectName">Living room</strong><i data-lucide="chevron-down"></i></button>
       <nav>
         <button id="canvas" class="active">
           <i data-lucide="panel-left"></i>Board</button
-        ><button id="feed"><i data-lucide="play"></i>Reels</button
+        ><button id="browse"><i data-lucide="compass"></i>Explore</button>
+        <button id="feed"><i data-lucide="play"></i>Reels</button
         ><button id="rooms"><i data-lucide="armchair"></i>Room</button>
         <button id="saved">
           <i data-lucide="bookmark"></i>Saved <span id="count">0</span>
@@ -64,7 +63,7 @@
       <div id="selection" hidden>
         <button id="cancelMix">Cancel</button>
         <span id="selectionCount" aria-live="polite"></span>
-        <button id="makeStudy" class="primary">Generate preview</button>
+        <button id="makeStudy" class="primary">Choose traits</button>
       </div>
       <div id="tools">
         <button id="minus" aria-label="Zoom out">

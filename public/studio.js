@@ -1,17 +1,27 @@
+import { combineItems, recipeSources } from './preview.mjs'
 import { catalog, palettes, words, visual, recommend } from './taste.mjs'
 import { studio } from './objects.mjs'
 import { roomView } from './room.mjs'
-import { presetFor, previewSequence } from './preview.mjs'
 const $ = (id) => document.getElementById(id)
 const icons = () => window.lucide.createIcons()
-const state = JSON.parse(localStorage.getItem('forma-v1') || 'null') || {
-  words: [],
-  palette: -1,
-  history: [],
-  saved: [],
-  models: {},
-  images: {},
-}
+const projects = JSON.parse(
+  localStorage.getItem('forma-projects') || 'null',
+) || [{ key: 'forma-v1', name: 'Living room' }]
+let active =
+  projects.find((p) => p.key === localStorage.getItem('forma-active')) ||
+  projects[0]
+const loadBoard = (project) =>
+  JSON.parse(localStorage.getItem(project.key) || 'null') || {
+    ...(project.key === 'forma-v1' ? {} : { board: [], phoneStarted: true }),
+    words: [],
+    palette: -1,
+    history: [],
+    saved: [],
+    models: {},
+    images: {},
+  }
+let state = loadBoard(active)
+$('projectName').textContent = active.name
 let phoneMode = false
 const save = () => {
   const board = state.board?.map(({ x, y, width, ...ref }) =>
@@ -19,7 +29,7 @@ const save = () => {
       ? { ...ref, ...(ref.wide || { x, y, width }), phone: { x, y, width } }
       : { ...ref, x, y, width },
   )
-  localStorage.setItem('forma-v1', JSON.stringify({ ...state, board }))
+  localStorage.setItem(active.key, JSON.stringify({ ...state, board }))
 }
 const board = $('board'),
   space = $('space'),
@@ -175,7 +185,12 @@ if (mobile.matches) seedPhone()
 arrange(mobile.matches)
 function fit(overview = false) {
   const refs = state.board
-  if (mobile.matches && !overview && refs.some((p) => p.id === 13)) {
+  if (
+    mobile.matches &&
+    active.key === 'forma-v1' &&
+    !overview &&
+    refs.some((p) => p.id === 13)
+  ) {
     const height = space.clientHeight - 65
     zoom = Math.min(space.clientWidth / 595, height / 895)
     x = (space.clientWidth - 548 * zoom) / 2
@@ -211,7 +226,7 @@ function fit(overview = false) {
     (space.clientWidth - 44) / (maxX - minX),
     (area - 36) / (maxY - minY),
   )
-  if (mobile.matches && !overview)
+  if (mobile.matches && !overview && active.key === 'forma-v1')
     zoom = Math.max(zoom, Math.min(0.52, (area - 40) / (maxY - minY)))
   x = (space.clientWidth - (maxX + minX) * zoom) / 2
   y = (area - (maxY + minY) * zoom) / 2
@@ -362,7 +377,13 @@ function record(entries) {
   refresh()
 }
 function refresh() {
-  const history = state.history.flat()
+  const history = state.history
+    .flat()
+    .concat(
+      state.board
+        .filter((r) => r.id >= 0 && r.traits?.length)
+        .map((r) => ({ id: r.id, traits: r.traits, weight: 0.25 })),
+    )
   const result = recommend(catalog, history, state.words, state.palette)
   ranking = result.scores
   pair = result.pair
@@ -370,9 +391,10 @@ function refresh() {
   drawBoard()
 }
 function drawBoard() {
+  space.classList.toggle('emptyBoard', !state.board.length)
   board.innerHTML = state.board
     .map(
-      ({ id, x, y, width }) =>
+      ({ id, x, y, width, traits }) =>
         '<button class="reference' +
         (focused === id ? ' focused' : '') +
         '" data-id="' +
@@ -389,6 +411,9 @@ function drawBoard() {
         width +
         'px">' +
         photo(id) +
+        (traits?.length
+          ? '<span class="traitBadge">' + traits.join(' · ') + '</span>'
+          : '') +
         (focused === id ? '<span class="resize-grip"></span>' : '') +
         '<span class="label">' +
         piece(id).name +
@@ -403,7 +428,7 @@ function drawBoard() {
         '</button>',
     )
     .join('')
-  if (mobile.matches) {
+  if (mobile.matches && active.key === 'forma-v1') {
     const palette =
       state.palette < 0
         ? ['#96371b', '#66633a', '#ddc8b2', '#322922']
@@ -464,7 +489,7 @@ $('details').onclick = () => {
   bookmark(id)
   focusPiece(id)
 }
-$('mixPiece').onclick = () => selectReferences([focused])
+$('mixPiece').onclick = () => recipe([focused], piece(focused).sources)
 $('viewPiece').onclick = () =>
   piece(focused).file && !model(focused).parts
     ? generate(focused)
@@ -499,37 +524,208 @@ board.onclick = (event) => {
   else if (mobile.matches) focusPiece(id)
   else inspect(id)
 }
-$('combine').onclick = () => selectReferences([])
+$('combine').onclick = () => recipe()
 $('cancelMix').onclick = () => selectReferences(null)
 $('makeStudy').onclick = () => {
   const ids = [...selection]
   selectReferences(null)
-  const preset = presetFor(ids.map((id) => model(id)))
-  open(
-    '<small>SIMULATED GENERATION</small><h2>Building your study</h2><div class="mix-images">' +
-      ids.map((id) => photo(id)).join('') +
-      '</div><p id="mixStep" role="status">Reviewing your references</p><div class="track"><i id="mixProgress"></i></div><div class="bar"><button id="skipMix">Skip animation</button></div>',
-  )
-  const finish = () => showPreset(preset, ids)
-  stopReel = previewSequence($('mixStep'), $('mixProgress'), finish)
-  $('skipMix').onclick = finish
+  recipe(ids)
 }
-function showPreset(preset, ids) {
-  open(
-    '<small>DEMO · PREBUILT MODEL</small><h2>' +
-      preset.name +
-      '</h2><div class="stage" id="stage"></div><p>' +
-      preset.description +
-      ' Drag to rotate.</p><div class="bar"><button id="again">Change references</button><button id="keepMix" class="primary">Save to board</button></div>' +
-      harnessLink,
-  )
-  viewer = studio($('stage'), preset)
-  enableRotation($('stage'))
-  $('again').onclick = () => {
-    panel.close()
-    selectReferences(ids)
+const roles = ['Shape', 'Texture', 'Color']
+function switchProject(project) {
+  if (active !== project) {
+    save()
+    active = project
+    localStorage.setItem('forma-active', active.key)
+    state = loadBoard(active)
+    phoneMode = false
+    if (mobile.matches) seedPhone()
+    arrange(mobile.matches)
+    $('projectName').textContent = active.name
+    selectReferences(null)
+    refresh()
+    fit()
   }
+}
+function projectPicker(returnToGallery = false) {
+  open(`<small>PROJECTS</small><h2>Your boards</h2><div id="boardList"></div>
+ <form id="newBoard"><input placeholder="New project name" aria-label="New project name" maxlength="42" required><button class="primary">Create board</button></form>`)
+  const choose = (p) => {
+    switchProject(p)
+    if (returnToGallery) gallery()
+    else panel.close()
+  }
+  for (const p of projects) {
+    const b = document.createElement('button')
+    b.textContent = p.name
+    b.setAttribute('aria-pressed', active === p)
+    const n = (active === p ? state : loadBoard(p)).board?.length || 0
+    const count = document.createElement('span')
+    count.textContent = n + ' item' + (n === 1 ? '' : 's')
+    b.append(count)
+    b.onclick = () => choose(p)
+    $('boardList').append(b)
+  }
+  $('newBoard').onsubmit = (e) => {
+    e.preventDefault()
+    const input = e.target.querySelector('input')
+    const name = input.value.trim()
+    if (
+      !name ||
+      projects.some((p) => p.name.toLowerCase() === name.toLowerCase())
+    ) {
+      input.setCustomValidity('Choose a unique project name.')
+      input.reportValidity()
+      input.oninput = () => input.setCustomValidity('')
+      return
+    }
+    const project = { name, key: 'forma-board-' + crypto.randomUUID() }
+    projects.push(project)
+    localStorage.setItem('forma-projects', JSON.stringify(projects))
+    choose(project)
+  }
+}
+$('projects').onclick = () => projectPicker()
+$('browse').onclick = $('add').onclick = () => gallery()
+function gallery() {
+  const categories = ['All', ...new Set(catalog.map((item) => item.category))]
+  open(`<h2>Explore</h2>
+ <button id="destination"><i data-lucide="folder"></i><strong></strong><i data-lucide="chevron-down"></i></button>
+ <p>Collect an item or tap what you like to add it to this board.</p>
+ <div id="categories" aria-label="Furniture categories"></div>
+ <div class="grid" id="library"></div>
+ <div id="galleryFooter"><button id="toBoard">View board</button><button id="toMix" class="primary">Combine</button></div>`)
+  panel.className = 'galleryPanel'
+  $('destination').querySelector('strong').textContent = active.name
+  $('destination').onclick = () => projectPicker(true)
+  $('toBoard').onclick = () => {
+    fit(true)
+    panel.close()
+  }
+  $('toMix').onclick = () => recipe()
+  function update() {
+    $('toBoard').textContent = 'View board (' + state.board.length + ')'
+    $('toMix').disabled = !state.board.some((r) => r.id >= 0)
+  }
+  function show(category) {
+    for (const button of $('categories').children)
+      button.setAttribute('aria-pressed', button.textContent === category)
+    $('library').replaceChildren()
+    for (const { id } of ranking) {
+      if (category !== 'All' && piece(id).category !== category) continue
+      const tile = document.createElement('article')
+      tile.innerHTML =
+        card(id, 'view') +
+        '<button class="collect"></button><div class="traitChoices"></div>'
+      const collect = tile.querySelector('.collect')
+      const traits = tile.querySelector('.traitChoices')
+      function sync() {
+        const entry = state.board.find((p) => p.id === id)
+        collect.textContent = entry ? '✓ On board' : '+ Collect item'
+        collect.setAttribute('aria-pressed', !!entry)
+        collect.setAttribute(
+          'aria-label',
+          (entry ? 'View ' : 'Collect ') + piece(id).name,
+        )
+        for (const b of traits.children)
+          b.setAttribute(
+            'aria-pressed',
+            entry?.traits?.includes(b.textContent) || false,
+          )
+        update()
+      }
+      collect.onclick = () => {
+        if (state.board.some((p) => p.id === id)) return addReference(id)
+        placeReference(id)
+        sync()
+      }
+      for (const role of roles) {
+        const b = document.createElement('button')
+        b.textContent = role
+        b.setAttribute('aria-label', role + ' of ' + piece(id).name)
+        b.onclick = () => {
+          placeReference(id)
+          const entry = state.board.find((p) => p.id === id)
+          const chosen = new Set(entry.traits || [])
+          if (chosen.has(role)) chosen.delete(role)
+          else chosen.add(role)
+          entry.traits = [...chosen]
+          save()
+          refresh()
+          sync()
+        }
+        traits.append(b)
+      }
+      sync()
+      $('library').append(tile)
+    }
+  }
+  for (const category of categories) {
+    const b = document.createElement('button')
+    b.textContent = category
+    b.onclick = () => show(category)
+    $('categories').append(b)
+  }
+  show('All')
+  update()
+}
+function recipe(ids = [], previous) {
+  const items = state.board.filter((r) => r.id >= 0)
+  if (!items.length) return gallery()
+  const chosen = recipeSources(items, ids, previous)
+  open(`<small>DESIGN FROM REFERENCES</small><h2>Combine</h2>
+ <div class="stage" id="mixStage"></div>
+ <div id="recipeFields"></div>
+ <div class="bar"><button id="findMore">Explore</button><button id="keepMix" class="primary">Save to board</button></div>`)
+  panel.className = 'recipePanel'
+  const fields = {}
+  let design
+  function renderMix() {
+    const form = model(chosen.Shape),
+      surface = model(chosen.Texture),
+      tint = model(chosen.Color)
+    design = combineItems(form, surface, tint)
+    for (const role of roles) {
+      const field = fields[role]
+      field.querySelector('.sample').innerHTML = photo(chosen[role])
+      field.querySelector('select').value = chosen[role]
+      field.querySelector('small').textContent = (
+        role === 'Texture'
+          ? surface.material
+          : role === 'Color'
+            ? tint.material
+            : 'Form & proportions'
+      ).replaceAll('&amp;', '&')
+    }
+    viewer?.dispose()
+    viewer = studio($('mixStage'), design)
+    enableRotation($('mixStage'))
+  }
+  for (const role of roles) {
+    const field = document.createElement('label')
+    field.innerHTML =
+      '<span class="sample"></span><span>' +
+      role +
+      '<small></small></span><select aria-label="' +
+      role +
+      ' source"></select>'
+    const select = field.querySelector('select')
+    for (const entry of items)
+      select.add(
+        new Option(piece(entry.id).name.replaceAll('&amp;', '&'), entry.id),
+      )
+    select.onchange = () => {
+      chosen[role] = +select.value
+      renderMix()
+    }
+    fields[role] = field
+    $('recipeFields').append(field)
+  }
+  $('findMore').onclick = () => gallery()
+  renderMix()
   $('keepMix').onclick = () => {
+    const preset = design
+    const ids = [...new Set(Object.values(chosen))]
     const id = Math.min(0, ...state.board.map((r) => r.id)) - 1
     const x = Math.max(0, ...state.board.map((r) => r.x + r.width)) + 24
     const thumbnail = document.createElement('canvas')
@@ -560,7 +756,6 @@ function showPreset(preset, ids) {
       width: 320,
       image,
       ...preset,
-      material: 'Prebuilt study',
     })
     const sources = ids.filter((id) => id >= 0)
     if (sources.length)
@@ -569,18 +764,25 @@ function showPreset(preset, ids) {
           id,
           kind: 'study',
           weight: 0.65,
-          model: preset,
+          model: { shape: preset.shape, color: preset.color },
         })),
       )
     else save()
-    fit()
-    panel.close()
+    addReference(id)
   }
 }
 function placeReference(id) {
   if (state.board.some((ref) => ref.id === id)) return
   const right = Math.max(0, ...state.board.map((r) => r.x + r.width))
-  state.board.push({ id, x: right + 24, y: 0, width: 280 })
+  const start = state.board.length ? right + 24 : 0
+  state.board.push({
+    id,
+    x: start,
+    y: 0,
+    width: 280,
+    wide: { x: start, y: 0, width: 280 },
+    phone: { x: start, y: 0, width: 280 },
+  })
   save()
   drawBoard()
 }
@@ -589,6 +791,8 @@ function addReference(id) {
   placeReference(id)
   const exists = state.board.find((r) => r.id === id)
   if (mobile.matches || alreadyPlaced) {
+    if (mobile.matches)
+      zoom = Math.min(1, (space.clientWidth - 60) / exists.width)
     x = space.clientWidth / 2 - (exists.x + exists.width / 2) * zoom
     y =
       (space.clientHeight - (mobile.matches ? 128 : 0)) / 2 -
@@ -613,6 +817,10 @@ function inspect(id) {
       ref.width +
       '"></label><button id="removeRef">Remove from board</button></div>',
   )
+  const mix = document.createElement('button')
+  mix.textContent = ref.sources ? 'Edit combination' : 'Combine'
+  mix.onclick = () => recipe([id], ref.sources)
+  $('generate').before(mix)
   $('size').oninput = () => {
     ref.width = Number($('size').value)
     save()
@@ -632,35 +840,6 @@ function inspect(id) {
     save()
     panel.close()
   }
-}
-$('add').onclick = () => {
-  const categories = ['All', ...new Set(catalog.map((item) => item.category))]
-  open(
-    '<h2>Furniture library</h2><div id="categories" aria-label="Furniture categories">' +
-      categories
-        .map(
-          (category) =>
-            '<button aria-pressed="false">' + category + '</button>',
-        )
-        .join('') +
-      '</div><div class="grid" id="library"></div>',
-  )
-  const filters = $('categories').querySelectorAll('button')
-  const show = (selected) => {
-    filters.forEach((button) =>
-      button.setAttribute('aria-pressed', button === selected),
-    )
-    $('library').innerHTML = ranking
-      .filter(
-        ({ id }) =>
-          selected.textContent === 'All' ||
-          catalog[id].category === selected.textContent,
-      )
-      .map(({ id }) => card(id, 'add'))
-      .join('')
-  }
-  filters.forEach((button) => (button.onclick = () => show(button)))
-  show(filters[0])
 }
 $('style').onclick = () => {
   open(
@@ -921,6 +1100,7 @@ function study(id, fromReels = false) {
     }
     if (
       !fromReels &&
+      !piece(id).sources &&
       !viewer.referenceModel &&
       !custom &&
       piece(id).photo &&
@@ -1052,7 +1232,7 @@ function generate(id) {
     panel.close()
     selectReferences([id])
     showMessage(
-      'Web preview uses prebuilt models. Live generation requires Electron and Codex CLI.',
+      'Combine uses catalog shapes and materials. Generating new assets requires Electron and Codex CLI.',
     )
     return
   }

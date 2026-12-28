@@ -24,7 +24,9 @@ Run setup once. It creates local secrets and the upload folder. Strapi seeds the
 
 ## Electron and local Codex
 
-Choose **Combine** on the reference board, select up to three images and choose **Generate preview**. The animation simulates generation. The demo matches the selected furniture shapes to one of three prebuilt 3D studies. Rotate the result, try different references or save the study to the local board.
+Each project has its own local board, saved items and taste history. Switch or create projects from the project name. In **Explore**, collect a whole item or tap **Shape**, **Texture** or **Color** to collect that reference and remember what you like. These preferences influence suggestions using category, image detail and color similarity.
+
+Open **Combine** to choose a catalog reference for each trait. Try the Cloud chair shape with the Dusk bed texture and the Reed sideboard color. Forma applies a sampled surface and tint to the model’s primary finish, keeping structural details where possible. Rotate the preview and save it as a separate item. The source choices stay with the remix. This runs locally without generating new geometry or calling a model. Custom imported designs are not yet supported as trait sources.
 
 Live generation requires the Electron window and a local Codex CLI connection.
 

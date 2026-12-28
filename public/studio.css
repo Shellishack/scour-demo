@@ -1964,3 +1964,265 @@ dialog:has(#library) {
     margin: 10px auto;
   }
 }
+
+#projects {
+  display: flex;
+  gap: 6px;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  min-width: 0;
+}
+#projectName,
+#destination strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 150px;
+  font-weight: 500;
+}
+#projects svg {
+  flex: none;
+}
+#boardList {
+  display: grid;
+  gap: 8px;
+  margin: 16px 0;
+}
+#boardList button {
+  justify-content: space-between;
+  border: 1px solid var(--line);
+  white-space: normal;
+  text-align: left;
+  overflow-wrap: anywhere;
+  padding: 14px;
+}
+#boardList span {
+  white-space: nowrap;
+  font-size: 12px;
+}
+#boardList [aria-pressed='true'],
+.traitChoices [aria-pressed='true'] {
+  color: white;
+  background: var(--green);
+}
+#newBoard {
+  display: flex;
+  gap: 8px;
+}
+#newBoard input {
+  flex: 1;
+  min-width: 0;
+  border-radius: 10px;
+  border: 1px solid #cec6bc;
+  padding: 12px;
+  font: inherit;
+}
+#newBoard .primary,
+#galleryFooter .primary {
+  margin: 0;
+  width: auto;
+}
+.emptyBoard:before {
+  content: 'Collect your first item in Explore';
+  position: absolute;
+  top: 40%;
+  width: 100%;
+  text-align: center;
+  font: 24px Georgia;
+  color: #6b655b;
+  pointer-events: none;
+}
+.traitBadge {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  padding: 7px 11px;
+  border-radius: 20px;
+  background: #fffcf4ed;
+  font-size: 15px;
+}
+.galleryPanel:has(#library) {
+  width: min(1060px, 96vw);
+  height: 92dvh;
+  padding-bottom: 0;
+  scrollbar-width: none;
+}
+.galleryPanel #library {
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 28px 18px;
+  padding-bottom: 22px;
+}
+.galleryPanel #library .photo:after {
+  display: none;
+}
+.galleryPanel article {
+  min-width: 0;
+}
+.galleryPanel .piece {
+  width: 100%;
+}
+.galleryPanel .piece .photo {
+  border-radius: 14px;
+}
+.galleryPanel .collect {
+  width: 100%;
+  background: #304826;
+  color: white;
+  margin: 12px 0 6px;
+  padding: 9px 0;
+  border-radius: 12px;
+  font-weight: 500;
+}
+.galleryPanel .collect[aria-pressed='true'] {
+  color: #304826;
+  background: #e9eddf;
+}
+.traitChoices {
+  display: flex;
+  gap: 4px;
+  justify-content: space-between;
+}
+.traitChoices button {
+  font-size: 12px;
+  flex: 1;
+  padding: 8px 2px;
+  border-radius: 20px;
+  border: 1px solid #cec6bc;
+}
+#destination {
+  border: 1px solid #cfc5b7;
+  border-radius: 30px;
+  max-width: 100%;
+  margin-bottom: 12px;
+}
+#galleryFooter {
+  position: sticky;
+  bottom: 0;
+  background: #fffbf6;
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  border-top: 1px solid var(--line);
+  padding: 12px 0 calc(12px + env(safe-area-inset-bottom));
+}
+#galleryFooter button {
+  flex: 1;
+  max-width: 250px;
+  border: 1px solid var(--line);
+}
+#recipeFields label {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 54px 1fr 42%;
+  gap: 10px;
+  border-bottom: 1px solid var(--line);
+  padding: 10px 0;
+  font-size: 16px;
+}
+#recipeFields small {
+  font: 12px Arial;
+  letter-spacing: 0;
+  margin-top: 4px;
+}
+#recipeFields select {
+  padding: 10px 6px;
+  border: 1px solid #d4c9bb;
+  border-radius: 9px;
+  background: #fffaf5;
+  font-size: 14px;
+  min-width: 0;
+}
+#mixStage {
+  height: min(36dvh, 370px);
+}
+@media (min-width: 701px) and (max-width: 1170px) {
+  header {
+    gap: 6px;
+    padding-inline: 12px;
+  }
+  nav button {
+    padding: 9px 7px;
+  }
+  #profile {
+    font-size: 0;
+    gap: 0;
+  }
+  .avatar {
+    display: none;
+  }
+  #projectName {
+    max-width: 90px;
+  }
+  nav button svg {
+    display: none;
+  }
+}
+@media (max-width: 700px) {
+  header {
+    gap: 8px;
+    padding: 0 12px;
+  }
+  #projects {
+    margin-left: auto;
+  }
+  #projectName {
+    max-width: 29vw;
+  }
+  header nav button {
+    font-size: 12px;
+    padding: 4px 0;
+    min-width: 0;
+  }
+  .galleryPanel:has(#library) {
+    width: 100%;
+    height: 100dvh;
+    padding: 16px 12px 0;
+  }
+  .galleryPanel #library {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 10px;
+  }
+  .galleryPanel .piece span:not(.photo) {
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .traitChoices button {
+    font-size: clamp(10px, 2.95vw, 13px);
+    padding: 10px 1px;
+  }
+  .traitChoices {
+    gap: 3px;
+  }
+  .galleryPanel #categories {
+    gap: 4px;
+  }
+  .galleryPanel #categories button {
+    padding: 8px 12px;
+  }
+  .recipePanel {
+    padding: 16px;
+    width: 100vw;
+    max-width: 100%;
+    max-height: 98dvh;
+  }
+  #toolbar #combine {
+    display: flex;
+  }
+  #toolbar {
+    gap: 5px;
+    padding-inline: 8px;
+  }
+  #toolbar button,
+  #toolbar .primary {
+    font-size: clamp(12px, 3.3vw, 15px);
+    padding-inline: 7px;
+  }
+  #toolbar #style {
+    width: 40px;
+  }
+  #toolbar #add svg {
+    display: none;
+  }
+}

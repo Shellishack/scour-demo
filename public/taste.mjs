@@ -137,9 +137,41 @@ export function recommend(
         selected.reduce((n, x) => n + attributes[x], 0) /
         Math.max(selected.length, 1)
       const fit = mode === 'mean' ? mean : 0.45 * mean + 0.55 * nearest
+      const preference = Math.max(
+        0,
+        ...positives
+          .filter((e) => e.traits)
+          .map((e) => {
+            const source = items[e.id]
+            const values = e.traits.map((role) => {
+              if (role === 'Shape')
+                return source.category === item.category ? 1 : 0
+              if (role === 'Color')
+                return Math.max(
+                  0,
+                  1 -
+                    Math.hypot(
+                      ...color(source.color).map((v, j) => v - rgb[j]),
+                    ),
+                )
+              return Math.max(
+                0,
+                1 - 4 * Math.abs(source.vector[48] - item.vector[48]),
+              )
+            })
+            return (
+              values.reduce((sum, v) => sum + v, 0) / Math.max(values.length, 1)
+            )
+          }),
+      )
       return {
         id: i,
-        score: fit + 0.16 * tone + 0.1 * hint + 0.15 * Math.max(0, ...form),
+        score:
+          fit +
+          0.18 * preference +
+          0.16 * tone +
+          0.1 * hint +
+          0.15 * Math.max(0, ...form),
         seen: seen.has(i),
       }
     })
