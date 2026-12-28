@@ -1,5 +1,6 @@
 import { catalog, palettes, words, visual, recommend } from './taste.mjs'
 import { studio } from './objects.mjs'
+import { roomView } from './room.mjs'
 import { presetFor, previewSequence } from './preview.mjs'
 const $ = (id) => document.getElementById(id)
 const icons = () => window.lucide.createIcons()
@@ -845,6 +846,12 @@ function study(id, fromReels = false) {
       '"></label></div>',
   )
   const stage = $('stage')
+  const roomButton = document.createElement('button')
+  roomButton.id = 'inRoom'
+  roomButton.innerHTML = '<i data-lucide="armchair"></i>View in room'
+  roomButton.onclick = () => showRoom(id)
+  stage.after(roomButton)
+  icons()
   panel.className = 'studyPanel'
   viewer = studio(stage, model(id))
   enableRotation(stage)
@@ -1362,6 +1369,84 @@ function reels() {
   next(0)
 }
 $('feed').onclick = reels
+$('rooms').onclick = () => showRoom()
+function showRoom(first) {
+  open(`<div class="roomTitle">Room study</div>
+    <div id="interiors"><button data-room="paris">Paris · Oak</button><button data-room="walnut">Kyoto · Walnut</button></div>
+    <div id="roomStage"><span id="roomStatus" role="status">Building room…</span></div>
+    <div class="roomHint">Drag furniture to move · Drag the room to look around</div>
+    <div id="placed"></div>
+    <div id="placement">
+      <label for="yaw">Rotate</label><input type="range" id="yaw" min="-180" max="180" step="1"/>
+      <output id="degrees"></output><button id="removeItem" aria-label="Remove selected piece"><i data-lucide="trash-2"></i></button>
+    </div>
+    <div id="roomLibrary"></div>`)
+  panel.className = 'roomPanel'
+  const room = roomView($('roomStage'), (item, items) => {
+    $('placed').replaceChildren()
+    for (const entry of items) {
+      const button = document.createElement('button')
+      button.textContent = entry.model.name
+      button.setAttribute('aria-pressed', entry === item)
+      button.onclick = () => room.select(entry)
+      $('placed').append(button)
+      if (entry === item)
+        button.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    }
+    $('placement').hidden = !item
+    if (item) {
+      $('yaw').value = Math.round((item.group.rotation.y * 180) / Math.PI)
+      $('degrees').textContent = $('yaw').value + '°'
+    } else
+      $('placed').textContent = 'Choose a piece below to furnish this room.'
+  })
+  viewer = room
+  const change = async (name) => {
+    for (const b of $('interiors').children)
+      b.setAttribute('aria-pressed', b.dataset.room === name)
+    $('roomStatus').textContent = 'Building room…'
+    try {
+      await room.switchRoom(name)
+      if (viewer === room) $('roomStatus').textContent = ''
+    } catch {
+      if (viewer === room)
+        $('roomStatus').textContent =
+          'Room unavailable. Tap an interior to retry.'
+    }
+  }
+  for (const button of $('interiors').children)
+    button.onclick = () => change(button.dataset.room)
+  $('yaw').oninput = (e) => {
+    room.rotate(+e.target.value)
+    $('degrees').textContent = e.target.value + '°'
+  }
+  $('removeItem').onclick = room.remove
+  const options = new Set([
+    13,
+    10,
+    2,
+    15,
+    12,
+    16,
+    19,
+    ...state.board.map((r) => r.id),
+    ...catalog.map((c) => c.id),
+  ])
+  for (const id of options) {
+    if (id < 0 && !model(id).shape && !model(id).parts) continue
+    const b = document.createElement('button')
+    b.innerHTML = photo(id) + '<span>＋ ' + piece(id).name + '</span>'
+    b.onclick = () => room.add(model(id), 0, 2.12)
+    $('roomLibrary').append(b)
+  }
+  if (first !== undefined) room.add(model(first), 0, 1.26)
+  else {
+    room.add(model(16), -1.41, 0.59)
+    room.add(model(19), 1.07, 1.89)
+    room.add(model(10), -0.12, 0.79)
+  }
+  change('paris')
+}
 document.addEventListener('click', (e) => {
   const d = e.target.closest('button')?.dataset
   if (!d) return

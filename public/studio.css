@@ -1827,3 +1827,140 @@ dialog:has(#library) {
     transform: none;
   }
 }
+
+#inRoom {
+  border: 1px solid var(--line);
+  color: var(--green);
+  margin: 8px 0;
+  align-self: flex-start;
+}
+.roomPanel {
+  width: min(100vw, 620px);
+  max-width: 100%;
+  max-height: 98dvh;
+  padding: 16px 0;
+  background: #fffbf6;
+  scrollbar-width: none;
+  overflow: auto;
+}
+.roomTitle {
+  text-align: center;
+  font: 26px Georgia;
+  letter-spacing: -1px;
+}
+#interiors,
+#placement,
+#roomLibrary,
+#placed {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px;
+}
+#interiors {
+  justify-content: center;
+  margin: 12px auto 15px;
+}
+#interiors button,
+#placed button {
+  border-radius: 22px;
+  border: 1px solid #d8cabd;
+  padding: 9px 13px;
+}
+#interiors [aria-pressed='true'],
+#placed [aria-pressed='true'] {
+  background: var(--green);
+  color: white;
+  border-color: transparent;
+}
+#roomStage {
+  width: min(100%, 52dvh);
+  aspect-ratio: 1;
+  margin: auto;
+  position: relative;
+  background: #d6c2ad;
+  overflow: hidden;
+  border-radius: 12px;
+  touch-action: none;
+  cursor: grab;
+}
+#roomStage:active {
+  cursor: grabbing;
+}
+#roomStatus:not(:empty) {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  top: 45%;
+  transform: translateX(-50%);
+  padding: 10px 16px;
+  background: #fffaf4;
+  border-radius: 16px;
+  white-space: nowrap;
+}
+.roomHint {
+  font-size: clamp(11px, 3vw, 13px);
+  color: #665847;
+  text-align: center;
+  margin: 10px 0 16px;
+}
+#roomLibrary,
+#placed {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+#placed button {
+  font-size: 13px;
+}
+#placement {
+  margin: 8px auto;
+  gap: 12px;
+}
+#placement[hidden] {
+  display: none;
+}
+#yaw {
+  flex: 1;
+  min-width: 60px;
+  accent-color: var(--green);
+}
+#degrees {
+  width: 38px;
+}
+#roomLibrary {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  gap: 12px;
+}
+#roomLibrary button {
+  padding: 0;
+  display: grid;
+  flex: none;
+  width: 94px;
+  gap: 5px;
+  text-align: left;
+  font-size: 12px;
+  justify-content: stretch;
+}
+#roomLibrary span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#roomLibrary .photo {
+  width: 100%;
+  height: 74px;
+}
+@media (max-width: 700px) {
+  .roomPanel {
+    height: 100dvh;
+    max-height: none;
+    border-radius: 0;
+    padding-bottom: calc(16px + env(safe-area-inset-bottom));
+  }
+  #roomStage {
+    border-radius: 0;
+  }
+  #placement {
+    margin: 10px auto;
+  }
+}

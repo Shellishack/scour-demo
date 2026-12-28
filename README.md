@@ -2,6 +2,12 @@
 
 A local furniture discovery prototype for the Scour design brief. The 28 concept photographs are AI-generated studies with procedural Three.js interpretations. The furniture library filters by seating, tables, lighting, beds, storage and accents.
 
+## Room study
+
+Open Room on the board, or choose View in room from a 3D study. Switch between Paris and Kyoto, drag a piece on the floor, and use Rotate to turn it. Drag empty space for limited camera parallax. Choose a furniture thumbnail to add it. Changes last until the room closes.
+
+Each original generated interior uses a single view. The browser estimates depth from the back wall corners and projects a 448 × 448 grid of planar Gaussian splats into the room. The camera is constrained because the source has no coverage behind visible surfaces. This is a visual layout preview with approximate dimensions. It does not measure clearances, enforce furniture collisions, or use a trained multi-view scan.
+
 ## Run
 
 Use Node 22.19+ and npm. Install the frontend with `npm ci`, then run `npm run dev` and open http://127.0.0.1:3037. For the production server run `npm run build` followed by `npm start`. Use a WebGL 2 browser with WebM support. The desktop wrapper starts its own production server with `npm run desktop` after the build. Stop the standalone server first.
