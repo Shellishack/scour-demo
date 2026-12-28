@@ -1,0 +1,13 @@
+node_modules/
+.next/
+.env*
+.local/
+*.log
+cms/.tmp/
+cms/.cache/
+cms/dist/
+cms/build/
+cms/.strapi/
+cms/public/uploads/
+cms/types/generated/
+cms/.strapi-updater.json

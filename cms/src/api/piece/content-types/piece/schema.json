@@ -1,0 +1,33 @@
+{
+  "kind": "collectionType",
+  "collectionName": "pieces",
+  "info": {
+    "singularName": "piece",
+    "pluralName": "pieces",
+    "displayName": "Furniture piece"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "attributes": {
+    "slot": {
+      "type": "integer",
+      "unique": true,
+      "required": true,
+      "min": 0,
+      "max": 11
+    },
+    "name": {
+      "type": "string",
+      "required": true
+    },
+    "material": {
+      "type": "string",
+      "required": true
+    },
+    "finish": {
+      "type": "string",
+      "regex": "^#[0-9a-fA-F]{6}$"
+    }
+  }
+}

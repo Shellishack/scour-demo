@@ -1,0 +1,204 @@
+import * as T from '/vendor/three.module.js'
+import { RoundedBoxGeometry } from '/vendor/RoundedBoxGeometry.js'
+const pi = Math.PI
+export function studio(host, object) {
+  const scene = new T.Scene(),
+    camera = new T.PerspectiveCamera(34, 1, 0.05, 40)
+  const renderer = new T.WebGLRenderer({
+    antialias: true,
+    preserveDrawingBuffer: true,
+  })
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.6))
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = T.PCFShadowMap
+  scene.background = new T.Color(0xeeeae3)
+  host.replaceChildren(renderer.domElement)
+  const group = new T.Group()
+  scene.add(group, new T.HemisphereLight(0xfff9ef, 0xd3c6ba, 2.1))
+  const sun = new T.DirectionalLight(0xfff6e5, 3.1)
+  sun.position.set(-3, 6, 4)
+  sun.castShadow = true
+  sun.shadow.mapSize.set(1024, 1024)
+  sun.shadow.normalBias = 0.008
+  scene.add(sun)
+  const floor = new T.Mesh(
+    new T.PlaneGeometry(18, 18),
+    new T.ShadowMaterial({ opacity: 0.22 }),
+  )
+  floor.rotation.x = -pi / 2
+  floor.receiveShadow = true
+  scene.add(floor)
+  const { shape, color, scale = 1, depth = 1, height = 1 } = object
+  const mat = new T.MeshStandardMaterial({ color, roughness: 0.66 })
+  const chrome = new T.MeshStandardMaterial({
+    color: 0xbdbdbb,
+    metalness: 0.65,
+    roughness: 0.33,
+  })
+  const timber = new T.MeshStandardMaterial({ color: 0x694229 })
+  const mesh = (geo, x, y, z, m = mat) => {
+    const o = new T.Mesh(geo, m)
+    o.position.set(x, y, z)
+    o.castShadow = true
+    o.receiveShadow = true
+    group.add(o)
+    return o
+  }
+  const pad = (w, h, d, x, y, z, r, m) =>
+    mesh(new RoundedBoxGeometry(w, h, d, 5, r), x, y, z, m)
+  const column = (radius, h, y, m) =>
+    mesh(new T.CylinderGeometry(radius, radius, h, 64), 0, y, 0, m)
+  const ball = (x, y, z, w, h, d, m) => {
+    const o = mesh(new T.SphereGeometry(1, 40, 24), x, y, z, m)
+    o.scale.set(w, h, d)
+    return o
+  }
+  const tube = (points, r, m) =>
+    mesh(
+      new T.TubeGeometry(
+        new T.CatmullRomCurve3(points.map((p) => new T.Vector3(...p))),
+        45,
+        r,
+        12,
+      ),
+      0,
+      0,
+      0,
+      m,
+    )
+  if (shape === 'mora' || shape === 'petal') {
+    if (shape === 'mora') {
+      column(0.48, 0.48, 0.24)
+      column(0.94, 0.16, 0.56)
+    } else {
+      mat.roughness = 0.2
+      const outline = new T.Shape()
+      for (let i = 0; i <= 160; i++) {
+        const a = (i * pi) / 80,
+          r = 0.57 + 0.06 * Math.cos(8 * a)
+        outline[i ? 'lineTo' : 'moveTo'](r * Math.cos(a), r * Math.sin(a))
+      }
+      mesh(
+        new T.ExtrudeGeometry(outline, {
+          depth: 0.82,
+          bevelThickness: 0.02,
+          bevelSize: 0.02,
+          bevelSegments: 4,
+        }),
+        0,
+        0.02,
+        0,
+      ).rotation.x = -pi / 2
+    }
+  } else if (shape === 'dome' || shape === 'reed') {
+    if (shape === 'dome') {
+      mat.metalness = 0.58
+      column(0.19, 0.68, 0.34)
+      mesh(new T.SphereGeometry(0.56, 56, 32, 0, pi * 2, 0, pi / 2), 0, 0.66, 0)
+      column(0.55, 0.015, 0.66, new T.MeshBasicMaterial({ color: 0xffeac0 }))
+    } else {
+      column(0.27, 0.035, 0.018, timber)
+      column(0.021, 1, 0.5, timber)
+      ball(0, 1.22, 0, 0.37, 0.72, 0.37)
+      for (let i = 1; i < 30; i++) {
+        const a = (i * pi) / 30
+        mesh(
+          new T.TorusGeometry(0.37 * Math.sin(a), 0.008, 8, 64),
+          0,
+          1.22 + 0.72 * Math.cos(a),
+          0,
+        ).rotation.x = pi / 2
+      }
+    }
+  } else if (shape === 'block' || shape === 'frame' || shape === 'sienne') {
+    const m = shape === 'frame' ? chrome : timber
+    const day = shape === 'sienne'
+    for (const side of [-1, 1]) {
+      if (shape === 'block')
+        pad(0.2, 0.42, 0.76, side * 0.72, 0.21, 0, 0.02, mat)
+      else
+        for (const z of [-0.4, 0.4])
+          pad(0.055, 0.43, 0.055, side * 0.84, 0.215, z, 0.02, m)
+    }
+    pad(1.98, 0.13, 0.94, 0, 0.48, 0, 0.035, shape === 'block' ? mat : m)
+    if (day) {
+      pad(1.96, 0.24, 0.96, 0, 0.65, 0, 0.11)
+      pad(0.45, 0.38, 0.9, 0.75, 0.89, 0, 0.14).rotation.z = 0.3
+    }
+    if (shape === 'frame') pad(2.04, 0.05, 0.96, 0, 0.57, 0, 0.012)
+  } else if (shape === 'arc' || shape === 'cove') {
+    const m = shape === 'arc' ? chrome : mat
+    for (const side of [-1, 1]) {
+      const x = side * 0.52
+      tube(
+        [
+          [x, 0.04, -0.49],
+          [x, 0.04, 0.49],
+          [x, 0.57, 0.49],
+          [x, 0.67, 0.38],
+          [x, 0.69, -0.33],
+          [x, 1.07, -0.52],
+        ],
+        0.032,
+        m,
+      )
+    }
+    pad(1, 0.075, 0.87, 0, 0.45, 0, 0.035).rotation.x = -0.1
+    pad(1.07, 0.085, 0.51, 0, 0.86, -0.45, 0.04).rotation.x = 1.31
+  } else {
+    const wide = shape === 'moss' ? 2.25 : 1.18
+    pad(wide, 0.46, 1.04, 0, 0.23, 0, 0.22)
+    pad(wide, 0.74, 0.45, 0, 0.61, -0.34, 0.22).rotation.x = -0.18
+    for (const x of [-1, 1]) {
+      const arm = pad(0.35, 0.64, 1.02, x * (wide / 2 - 0.1), 0.4, 0, 0.17)
+      arm.rotation.x = -0.13
+    }
+    pad(wide - 0.32, 0.3, 0.79, 0, 0.48, 0.11, 0.15)
+    if (shape === 'cloud') ball(0, 0.75, -0.42, 0.57, 0.44, 0.32)
+    if (shape === 'fold')
+      for (let i = -2; i <= 2; i++)
+        pad(0.22, 0.59, 0.43, i * 0.2, 0.68, -0.34, 0.105).rotation.x = -0.23
+  }
+  group.scale.set(scale, height, depth)
+  const bounds = new T.Box3().setFromObject(group)
+  const size = bounds.getSize(new T.Vector3())
+  const focus = size.y / 2
+  const distance = Math.max(size.x, size.z, size.y) * 2.85
+  let angle = 0.58
+  function draw(a = angle) {
+    angle = a
+    camera.position.set(
+      Math.sin(a) * distance,
+      focus + distance * 0.32,
+      Math.cos(a) * distance,
+    )
+    camera.lookAt(0, focus, 0)
+    renderer.render(scene, camera)
+  }
+  function resize() {
+    const width = host.clientWidth,
+      height = host.clientHeight
+    if (!width || !height) return
+    renderer.setSize(width, height, false)
+    camera.aspect = width / height
+    camera.zoom = Math.min(1, camera.aspect)
+    camera.updateProjectionMatrix()
+    draw()
+  }
+  const observer = new ResizeObserver(resize)
+  observer.observe(host)
+  resize()
+  return {
+    draw,
+    canvas: renderer.domElement,
+    dispose() {
+      observer.disconnect()
+      scene.traverse((o) => {
+        o.geometry?.dispose()
+        o.material?.dispose()
+      })
+      renderer.dispose()
+      renderer.forceContextLoss()
+    },
+  }
+}
