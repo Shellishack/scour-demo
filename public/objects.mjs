@@ -2,6 +2,7 @@ import { catalog } from './taste.mjs'
 import { surfaceFor } from './preview.mjs'
 import * as T from '/vendor/three.module.js'
 import { furniture } from './furniture.mjs'
+import { collection } from './collection.mjs'
 import { RoundedBoxGeometry } from '/vendor/RoundedBoxGeometry.js'
 const pi = Math.PI
 function geometry(part) {
@@ -152,7 +153,13 @@ export function studio(host, object) {
     const rim = new T.DirectionalLight(0xffdfb7, 1.65)
     rim.position.set(-3, 3, -2)
     scene.add(rim)
-    if (shape === 'orbit') {
+    if (study.collection) {
+      light.intensity = 1.22
+      sun.intensity = 1.79
+      rim.intensity = 1.3
+      floor.material.opacity = 0.18
+    }
+    if (shape === 'orbit' || study.collection) {
       // A studio reflection gives the brass a readable specular band.
       const c = document.createElement('canvas')
       c.width = 256
@@ -169,6 +176,7 @@ export function studio(host, object) {
       env.colorSpace = T.SRGBColorSpace
       env.mapping = T.EquirectangularReflectionMapping
       scene.environment = env
+      if (study.collection) scene.environmentIntensity = 0.42
     }
   }
   group.scale.set(scale, height, depth)
@@ -187,7 +195,7 @@ export function studio(host, object) {
         map: new T.CanvasTexture(c),
         transparent: true,
         depthWrite: false,
-        opacity: shape === 'credenza' ? 0.18 : 0.48,
+        opacity: study.collection ? 0.22 : shape === 'credenza' ? 0.18 : 0.48,
       }),
     )
     if (shape === 'orbit') {
@@ -311,11 +319,13 @@ export function buildPiece(group, object, draw) {
       0,
       m,
     )
-  let cancelTexture
+  let cancelTexture, edition
   if (object.parts) {
     cancelTexture = addParts(group, object, draw)
   } else if (object.photo) {
-    furniture(shape, { mesh, pad, ball, tube, column, mat, chrome, timber })
+    const tools = { mesh, pad, ball, tube, column, mat, chrome, timber }
+    edition = collection(shape, tools)
+    if (!edition) furniture(shape, tools)
   } else if (shape === 'crescent' || shape === 'halo') {
     const leather = shape === 'crescent'
     const frame = leather ? timber : chrome
@@ -548,52 +558,53 @@ export function buildPiece(group, object, draw) {
 
   // Derive local grain from clean material patches, separate from the tint.
   const study =
-    !object.parts &&
-    {
-      cloud: {
-        yaw: 0.68,
-        pitch: 0.2,
-        crop: [0.6, 0.202, 0.047, 0.046],
-        base: 0xf1dfc7,
-        original: 0xede2cc,
-      },
-      moss: {
-        yaw: 0.42,
-        pitch: 0.165,
-        crop: [0.565, 0.836, 0.075, 0.043],
-        base: 0x767035,
-        original: 0x676734,
-      },
-      dusk: {
-        yaw: -0.49,
-        pitch: 0.155,
-        crop: [0.23, 0.33, 0.19, 0.096],
-        base: 0x8b3419,
-        original: 0xb45633,
-      },
-      folio: {
-        yaw: -0.46,
-        pitch: 0.065,
-        crop: [0.311, 0.1, 0.052, 0.8],
-        base: 0xc88c50,
-        original: 0xb37d48,
-      },
-      credenza: {
-        yaw: -0.36,
-        pitch: 0.085,
-        crop: [0.103, 0.42, 0.046, 0.265],
-        base: 0x777345,
-        original: 0x676a42,
-      },
-      puff: {
-        yaw: -0.38,
-        pitch: 0.21,
-        crop: [0.318, 0.322, 0.3, 0.06],
-        base: 0xb94f23,
-        original: 0xb94f23,
-      },
-      orbit: { yaw: -0.13, pitch: 0.13, base: 0xd6a04f, original: 0xc4944d },
-    }[shape]
+    edition ||
+    (!object.parts &&
+      {
+        cloud: {
+          yaw: 0.68,
+          pitch: 0.2,
+          crop: [0.6, 0.202, 0.047, 0.046],
+          base: 0xf1dfc7,
+          original: 0xede2cc,
+        },
+        moss: {
+          yaw: 0.42,
+          pitch: 0.165,
+          crop: [0.565, 0.836, 0.075, 0.043],
+          base: 0x767035,
+          original: 0x676734,
+        },
+        dusk: {
+          yaw: -0.49,
+          pitch: 0.155,
+          crop: [0.23, 0.33, 0.19, 0.096],
+          base: 0x8b3419,
+          original: 0xb45633,
+        },
+        folio: {
+          yaw: -0.46,
+          pitch: 0.065,
+          crop: [0.311, 0.1, 0.052, 0.8],
+          base: 0xc88c50,
+          original: 0xb37d48,
+        },
+        credenza: {
+          yaw: -0.36,
+          pitch: 0.085,
+          crop: [0.103, 0.42, 0.046, 0.265],
+          base: 0x777345,
+          original: 0x676a42,
+        },
+        puff: {
+          yaw: -0.38,
+          pitch: 0.21,
+          crop: [0.318, 0.322, 0.3, 0.06],
+          base: 0xb94f23,
+          original: 0xb94f23,
+        },
+        orbit: { yaw: -0.13, pitch: 0.13, base: 0xd6a04f, original: 0xc4944d },
+      }[shape])
   const finishes = new Set([mat])
   const surface = Number.isInteger(object.textureId)
     ? surfaceFor(catalog[object.textureId])

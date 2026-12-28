@@ -50,6 +50,7 @@ app.whenReady().then(async () => {
   })
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (
+      /^https:\/\/www\.morentz\.com\/products\/[\w-]+$/.test(url) ||
       /^https:\/\/scour\.design\/(products\/|tables\b|seating\b|storage\b|lighting\b|decor\b|outdoor\b)/.test(
         url,
       )

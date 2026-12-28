@@ -30,7 +30,7 @@ const samples = [
   [165, 208, 58, 54],
 ]
 export function surfaceFor(item) {
-  const [x, y, w, h] = samples[item.id]
+  const [x, y, w, h] = samples[item.id] ?? [168, 155, 46, 28]
   const sheet = item.id < 12
   const metal = [1, 9, 16, 20].includes(item.id)
   const polished = [5, 6, 14, 15, 23].includes(item.id)

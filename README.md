@@ -1,6 +1,10 @@
 # Forma — visual preference discovery
 
-A local furniture discovery prototype for the Scour design brief. The 28 concept photographs are AI-generated studies with procedural Three.js interpretations. The furniture library filters by seating, tables, lighting, beds, storage and accents.
+An independent prototype exploring how designers discover furniture. [Try the mobile demo](https://www.ellisshang.me/demos/forma) or [open the full studio](https://www.ellisshang.me/forma/index.html).
+
+Explore the gallery, swipe through Three.js reels and save a shape, texture or color to a project board. The library includes 38 procedural furniture studies. The room previews let you try pieces in two interiors. The prototype is unaffiliated with Scour.
+
+For local mobile testing, open /mobile on the development server. A fresh checkout uses a small sample of external product links alongside the bundled concept studies. The hosted demo's downloaded marketplace photos are excluded from Git. An optional local public/market/items.json array overrides the sample. See public/market-sample.json for the format.
 
 ## Room study
 
