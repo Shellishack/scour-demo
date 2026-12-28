@@ -1,4 +1,5 @@
 import * as T from '/vendor/three.module.js'
+import { furniture } from './furniture.mjs'
 import { RoundedBoxGeometry } from '/vendor/RoundedBoxGeometry.js'
 const pi = Math.PI
 function geometry(part) {
@@ -168,6 +169,8 @@ export function studio(host, object) {
   let cancelTexture
   if (object.parts) {
     cancelTexture = addParts(group, object, draw)
+  } else if (object.photo) {
+    furniture(shape, {mesh, pad, ball, tube, column, mat, chrome, timber})
   } else if (shape === 'crescent' || shape === 'halo') {
     const leather = shape === 'crescent'
     const frame = leather ? timber : chrome

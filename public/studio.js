@@ -30,17 +30,21 @@ const photo = (id) =>
     ? '<span class="photo" style="background-image:url(' +
       (piece(id).file ? '/generated/' + piece(id).file : piece(id).image) +
       ');background-size:cover;background-position:center"></span>'
-    : '<span class="photo" style="background-position:' +
-      ((id % 4) * 100) / 3 +
-      '% ' +
-      Math.floor(id / 4) * 50 +
-      '%' +
-      (state.images[id]
-        ? ';background-image:url(/generated/' +
-          state.images[id] +
-          ');background-size:cover;background-position:center'
-        : '') +
-      '"></span>'
+    : catalog[id].photo && !state.images[id]
+      ? '<span class="photo" style="background-image:url(' +
+        catalog[id].photo +
+        ');background-size:cover;background-position:center"></span>'
+      : '<span class="photo" style="background-position:' +
+        ((id % 4) * 100) / 3 +
+        '% ' +
+        Math.floor(id / 4) * 50 +
+        '%' +
+        (state.images[id]
+          ? ';background-image:url(/generated/' +
+            state.images[id] +
+            ');background-size:cover;background-position:center'
+          : '') +
+        '"></span>'
 const card = (id, action) =>
   '<button class="piece" data-' +
   action +
@@ -63,7 +67,7 @@ function transform() {
     'translate(' + x + 'px,' + y + 'px) scale(' + zoom + ')'
   $('fit').textContent = Math.round(zoom * 100) + '%'
 }
-const initialBoard = [
+const originalBoard = [
   [0, 0, 0, 355],
   [4, 0, 337, 355],
   [10, 380, 0, 480],
@@ -72,7 +76,36 @@ const initialBoard = [
   [2, 885, 0, 335],
   [6, 885, 322, 335],
 ]
-state.board ??= initialBoard.map(([id, x, y, width]) => ({ id, x, y, width }))
+const initialBoard = [
+  [12, 0, 0, 315],
+  [19, 0, 298, 315],
+  [10, 339, 0, 455],
+  [16, 339, 428, 205],
+  [14, 566, 428, 228],
+  [13, 818, 0, 330],
+  [22, 818, 313, 330],
+  [21, 1172, 0, 290],
+  [26, 1172, 280, 290],
+]
+const layout = (entries) =>
+  entries.map(([id, x, y, width]) => ({ id, x, y, width }))
+const original = layout(originalBoard)
+if (
+  !state.board ||
+  (state.board.length === original.length &&
+    original.every((item) =>
+      state.board.some(
+        (ref) =>
+          ref.id === item.id &&
+          ref.x === item.x &&
+          ref.y === item.y &&
+          ref.width === item.width,
+      ),
+    ))
+) {
+  state.board = layout(initialBoard)
+  save()
+}
 function fit() {
   const refs = state.board
   const minX = Math.min(...refs.map((r) => r.x), 0)
@@ -362,12 +395,35 @@ function inspect(id) {
     panel.close()
   }
 }
-$('add').onclick = () =>
+$('add').onclick = () => {
+  const categories = ['All', ...new Set(catalog.map((item) => item.category))]
   open(
-    '<small>FURNITURE LIBRARY</small><h2>Add a reference</h2><p>Pick a piece to place it on your board or find it on the canvas.</p><div class="grid">' +
-      ranking.map(({ id }) => card(id, 'add')).join('') +
-      '</div>',
+    '<h2>Furniture library</h2><div id="categories" aria-label="Furniture categories">' +
+      categories
+        .map(
+          (category) =>
+            '<button aria-pressed="false">' + category + '</button>',
+        )
+        .join('') +
+      '</div><div class="grid" id="library"></div>',
   )
+  const filters = $('categories').querySelectorAll('button')
+  const show = (selected) => {
+    filters.forEach((button) =>
+      button.setAttribute('aria-pressed', button === selected),
+    )
+    $('library').innerHTML = ranking
+      .filter(
+        ({ id }) =>
+          selected.textContent === 'All' ||
+          catalog[id].category === selected.textContent,
+      )
+      .map(({ id }) => card(id, 'add'))
+      .join('')
+  }
+  filters.forEach((button) => (button.onclick = () => show(button)))
+  show(filters[0])
+}
 $('style').onclick = () => {
   open(
     '<small>OPTIONAL</small><h2>Palette & mood</h2><div id="pills">' +
@@ -933,12 +989,15 @@ document.addEventListener('click', (e) => {
 const sheet = new Image()
 sheet.src = '/studies.png'
 async function loadVector(id) {
-  const image = state.images[id] ? new Image() : sheet
-  if (image !== sheet) image.src = '/generated/' + state.images[id]
+  const source = state.images[id]
+    ? '/generated/' + state.images[id]
+    : catalog[id].photo
+  const image = source ? new Image() : sheet
+  if (source) image.src = source
   try {
     await image.decode()
   } catch {
-    if (image === sheet) throw Error('Unable to load the reference library')
+    if (!state.images[id]) throw Error('Unable to load the reference library')
     delete state.images[id]
     return loadVector(id)
   }

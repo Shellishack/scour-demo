@@ -4,19 +4,29 @@ const { data, info } = await sharp('public/studies.png')
   .ensureAlpha()
   .raw()
   .toBuffer({ resolveWithObject: true })
-const pieces = catalog.map((item, id) => {
-  const sample = new Uint8Array(32 * 32 * 4)
-  for (let y = 0; y < 32; y++)
-    for (let x = 0; x < 32; x++) {
-      const px = Math.floor((((id % 4) + (x + 0.5) / 32) * info.width) / 4)
-      const py = Math.floor(
-        ((Math.floor(id / 4) + (y + 0.5) / 32) * info.height) / 3,
-      )
-      const index = (py * info.width + px) * 4
-      sample.set(data.subarray(index, index + 4), (y * 32 + x) * 4)
+const pieces = await Promise.all(
+  catalog.map(async (item, id) => {
+    if (item.photo) {
+      const pixels = await sharp('public' + item.photo)
+        .resize(32, 32, { fit: 'fill' })
+        .ensureAlpha()
+        .raw()
+        .toBuffer()
+      return { ...item, vector: visual(pixels) }
     }
-  return { ...item, vector: visual(sample) }
-})
+    const sample = new Uint8Array(32 * 32 * 4)
+    for (let y = 0; y < 32; y++)
+      for (let x = 0; x < 32; x++) {
+        const px = Math.floor((((id % 4) + (x + 0.5) / 32) * info.width) / 4)
+        const py = Math.floor(
+          ((Math.floor(id / 4) + (y + 0.5) / 32) * info.height) / 3,
+        )
+        const index = (py * info.width + px) * 4
+        sample.set(data.subarray(index, index + 4), (y * 32 + x) * 4)
+      }
+    return { ...item, vector: visual(sample) }
+  }),
+)
 const profiles = [
   [0, 3, 7, 11],
   [1, 5, 9],

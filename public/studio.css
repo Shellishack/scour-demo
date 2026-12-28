@@ -339,6 +339,38 @@ dialog p {
 .grid .piece span:not(.photo) {
   font-size: 12px;
 }
+#categories {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 18px 0 22px;
+}
+#categories button {
+  background: #efeee8;
+  padding: 8px 12px;
+  font-size: 13px;
+  border-radius: 20px;
+}
+#categories button[aria-pressed='true'] {
+  background: var(--green);
+  color: white;
+}
+#library .piece {
+  align-self: start;
+}
+dialog:has(#library) {
+  width: min(840px, 95vw);
+}
+@media (min-width: 720px) {
+  #library {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+@media (max-width: 480px) {
+  #library {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
 .stage {
   height: min(48vh, 420px);
   border-radius: 14px;

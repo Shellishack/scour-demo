@@ -1,6 +1,6 @@
 # Forma — visual preference discovery
 
-A local furniture discovery prototype for the Scour design brief. The twelve original concept photographs are AI-generated studies, with procedural Three.js interpretations. They are an illustrative catalog, not listings from Scour.
+A local furniture discovery prototype for the Scour design brief. The 28 concept photographs are AI-generated studies with procedural Three.js interpretations. The furniture library filters by seating, tables, lighting, beds, storage and accents.
 
 ## Run
 
@@ -14,7 +14,7 @@ node cms/setup.mjs
 npm run develop --prefix cms
 ```
 
-Run setup once. It creates local secrets and the upload folder. Strapi seeds the twelve pieces and exposes read-only catalog access on loopback. Open http://127.0.0.1:1337/admin to administer names, materials and finishes. Keep the slot numbers fixed. The frontend fetches this catalog through the Next.js API.
+Run setup once. It creates local secrets and the upload folder. Strapi seeds the 28 pieces and exposes read-only catalog access on loopback. Open http://127.0.0.1:1337/admin to administer names, materials and finishes. Keep the slot numbers fixed. The frontend fetches this catalog through the Next.js API.
 
 ## Electron and local Codex
 
@@ -41,6 +41,6 @@ The browser samples a 32×32 image and computes a 49-component descriptor from s
 
 The mean baseline uses a normalized signed sum of preference vectors. The hybrid uses 45% mean similarity and 55% similarity to the nearest positive example. This preserves distinct tastes when a designer likes two visually different pieces. Choices have weights of +1 and −0.75. Saves get +1.4, passes −1 and watch time contributes at most +0.35 per reel. Palette, text and 3D finish/shape contribute small additional signals. The pair selector favors unseen pieces, periodically contrasting the leading match with a distant example.
 
-Run `npm test` for the behavior checks and `node tests/compare.mjs` for a leave-one-out comparison on four synthetic profiles. Both models returned the withheld item in the top three in 8 of 15 trials. That small test does not establish a preference accuracy improvement. The hybrid is useful for retaining distinct examples. A larger experiment would compare image embeddings against this baseline, using held-out pairwise choices from actual designers, ranking diversity and latency after each interaction.
+Run `npm test` for the behavior checks and `node tests/compare.mjs` for a leave-one-out comparison on four synthetic profiles. With the expanded catalog, both models returned the withheld item in the top three in 6 of 15 trials. A larger experiment would compare image embeddings against this baseline, using held-out pairwise choices from actual designers, ranking diversity and latency after each interaction.
 
 This is a local concept. A production deployment would require real product data, authenticated project storage, a background generation queue and an evaluation set linked to designer decisions.
