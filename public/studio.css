@@ -1670,53 +1670,6 @@ dialog:has(#library) {
   #content .stage .photo {
     max-height: none;
   }
-  .reelPanel .stage .photo {
-    position: absolute;
-    inset: 0;
-    aspect-ratio: auto;
-    border-radius: 0;
-    background-size: 0 0 !important;
-    background-color: #d1b59c;
-    pointer-events: none;
-  }
-  .reelPanel .stage .photo:before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background:
-      linear-gradient(35deg, #e3c8af, transparent 50%),
-      linear-gradient(
-        148deg,
-        #b7997d,
-        #ffe6ce 22%,
-        #d4b89a 28%,
-        #eed7bf 32%,
-        #b89c83 62%,
-        #dbc2ad
-      );
-  }
-  .reelPanel .stage .photo:after {
-    content: '';
-    position: absolute;
-    top: 47%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    width: min(119%, 63dvh);
-    aspect-ratio: 1;
-    background: inherit;
-    background-size: 113% auto !important;
-    mask-image: linear-gradient(transparent, #000 13%, #000 88%, transparent);
-  }
-  .reelPanel [data-shape='credenza'] .photo:after {
-    width: 107%;
-  }
-  .reelPanel [data-shape='folio'] .photo:after {
-    width: min(105%, 49dvh);
-    mask-image: linear-gradient(transparent, #000 4%, #000 96%, transparent);
-  }
-  .reelPanel .stage:after {
-    background: linear-gradient(transparent 66%, #ebd3bdde 93%);
-  }
   .reelPanel h2 {
     font: normal clamp(26px, 8.5vw, 39px)/1 Georgia;
     letter-spacing: -1.2px;
@@ -1759,7 +1712,7 @@ dialog:has(#library) {
   }
   #reel3d:after,
   .reelPanel #savePiece:after {
-    content: '3D';
+    content: 'Edit';
     position: absolute;
     top: 52px;
     font-size: 15px;

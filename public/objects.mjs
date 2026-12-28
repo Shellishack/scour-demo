@@ -592,7 +592,7 @@ export function studio(host, object) {
         size.y + size.z * study.pitch,
         Math.hypot(size.x, size.z) / camera.aspect,
       )
-      camera.zoom = (distance * 0.61 * (reel ? 1.01 : 0.88)) / extent
+      camera.zoom = (distance * 0.61 * (reel ? 0.92 : 0.88)) / extent
     }
     camera.updateProjectionMatrix()
     draw()

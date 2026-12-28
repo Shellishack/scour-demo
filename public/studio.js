@@ -913,6 +913,7 @@ function study(id, fromReels = false) {
       content.prepend($('savePiece'))
     }
     if (
+      !fromReels &&
       !viewer.referenceModel &&
       !custom &&
       piece(id).photo &&
@@ -1238,12 +1239,12 @@ function reels() {
         )
       content.insertAdjacentHTML(
         'beforeend',
-        '<button id="pauseReel" aria-label="Pause"><i data-lucide="pause"></i></button><button id="reel3d"><i data-lucide="box"></i>3D</button><div id="reelNotice" role="status"></div><nav class="reelNav"><button id="backBoard"><i data-lucide="panel-left"></i>Board</button><button id="nextReel" class="active"><i data-lucide="play"></i>Reels</button><button id="reelSaved"><i data-lucide="bookmark"></i>Saved</button></nav>',
+        '<button id="pauseReel" aria-label="Pause"><i data-lucide="pause"></i></button><button id="reel3d"><i data-lucide="sliders-horizontal"></i>Edit</button><div id="reelNotice" role="status"></div><nav class="reelNav"><button id="backBoard"><i data-lucide="panel-left"></i>Board</button><button id="nextReel" class="active"><i data-lucide="play"></i>Reels</button><button id="reelSaved"><i data-lucide="bookmark"></i>Saved</button></nav>',
       )
       $('backBoard').onclick = () => panel.close()
       $('reelSaved').onclick = () => $('saved').click()
       $('nextReel').onclick = () => next(0)
-      $('reel3d').setAttribute('aria-label', '3D')
+      $('reel3d').setAttribute('aria-label', 'Edit')
       $('savePiece').setAttribute(
         'aria-label',
         state.saved.includes(id) ? 'Saved' : 'Save',
@@ -1260,71 +1261,29 @@ function reels() {
       icons()
     }
     viewer = studio(stage, model(id))
-    const poster =
-      !viewer.referenceModel &&
-      mobile.matches &&
-      catalog[id].photo &&
-      !state.models[id]
-    if (poster) {
-      stage.insertAdjacentHTML('beforeend', photo(id))
-      stage.dataset.shape = catalog[id].shape
-    }
-    const cover = stage.querySelector('.photo')
-    const canvas = viewer.canvas
     let time = 0,
       last = performance.now(),
       frame,
       anchor,
       paused = false,
-      video,
-      recorder,
-      url
-    if (
-      window.MediaRecorder?.isTypeSupported('video/webm') &&
-      canvas.captureStream
-    ) {
-      const stream = canvas.captureStream(24)
-      const chunks = []
-      recorder = new MediaRecorder(stream, { mimeType: 'video/webm' })
-      recorder.ondataavailable = (e) => chunks.push(e.data)
-      recorder.onstop = () => {
-        stream.getTracks().forEach((t) => t.stop())
-        if (!stage.isConnected || !panel.open) return
-        url = URL.createObjectURL(new Blob(chunks, { type: 'video/webm' }))
-        video = document.createElement('video')
-        video.muted = video.loop = video.autoplay = video.playsInline = true
-        video.src = url
-        video.onplaying = () => canvas.replaceWith(video)
-        video.play().catch(() => {
-          video = null
-        })
-      }
-      recorder.start()
-    }
+      angle = viewer.startAngle
+
     function loop(now) {
-      if (!document.hidden && !paused) time += Math.min(now - last, 500)
+      const delta = Math.min(now - last, 100)
       last = now
-      if (cover)
-        cover.style.opacity = Math.min(
-          1,
-          Math.max(
-            0,
-            (4200 - (time % 8000)) / 600,
-            ((time % 8000) - 7400) / 600,
-          ),
-        )
-      if (!video && !paused)
-        viewer.draw(viewer.startAngle + (time * Math.PI) / 4000)
-      if (time >= 8000 && recorder?.state === 'recording') recorder.stop()
-      $('progress').style.width = (time % 8000) / 80 + '%'
+      if (!document.hidden && !paused) {
+        time += delta
+        if (!anchor) {
+          angle += (delta * Math.PI) / 4000
+          viewer.draw(angle)
+        }
+        $('progress').style.width = (time % 8000) / 80 + '%'
+      }
       frame = requestAnimationFrame(loop)
     }
     frame = requestAnimationFrame(loop)
     stopReel = () => {
       cancelAnimationFrame(frame)
-      if (recorder && recorder.state !== 'inactive') recorder.stop()
-      video?.pause()
-      if (url) URL.revokeObjectURL(url)
       if (time > 1800)
         record([
           {
@@ -1355,27 +1314,37 @@ function reels() {
     if (mobile.matches)
       $('pauseReel').onclick = () => {
         paused = !paused
-        if (video) {
-          if (paused) video.pause()
-          else video.play().catch(() => {})
-        }
-        if (paused && recorder?.state === 'recording') recorder.pause()
-        if (!paused && recorder?.state === 'paused') recorder.resume()
         $('pauseReel').setAttribute('aria-label', paused ? 'Play' : 'Pause')
         $('pauseReel').innerHTML =
           '<i data-lucide="' + (paused ? 'play' : 'pause') + '"></i>'
         icons()
       }
     stage.onpointerdown = (e) => {
-      anchor = { x: e.clientX, y: e.clientY }
+      anchor = { x: e.clientX, y: e.clientY, angle }
       stage.setPointerCapture(e.pointerId)
+    }
+    stage.onpointermove = (e) => {
+      if (!anchor || !mobile.matches) return
+      const dx = e.clientX - anchor.x
+      const dy = e.clientY - anchor.y
+      if (!anchor.axis && Math.max(Math.abs(dx), Math.abs(dy)) > 6)
+        anchor.axis = Math.abs(dx) > Math.abs(dy) ? 'turn' : 'swipe'
+      if (anchor.axis === 'turn') {
+        angle = anchor.angle + dx * 0.013
+        viewer.draw(angle)
+      }
     }
     stage.onpointerup = (e) => {
       if (!anchor) return
+      if (mobile.matches && anchor.axis === 'turn') {
+        anchor = null
+        return
+      }
       const dx = e.clientX - anchor.x,
         dy = e.clientY - anchor.y
       anchor = null
-      if (mobile.matches && Math.abs(dy) > Math.abs(dx)) {
+      if (mobile.matches) {
+        if (Math.abs(dy) <= Math.abs(dx)) return
         if (dy < -45) next(0)
         else if (dy > 45 && seen.size > 1) {
           const previous = [...seen].at(-2)
