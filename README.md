@@ -18,7 +18,9 @@ Run setup once. It creates local secrets and the upload folder. Strapi seeds the
 
 ## Electron and local Codex
 
-The browser demo uses the included furniture images and procedural 3D studies. Generation is available only in the Electron window with a local Codex CLI connection.
+Choose **Combine** on the reference board, select up to three images and choose **Generate preview**. The animation simulates generation. The demo matches the selected furniture shapes to one of three prebuilt 3D studies. Rotate the result, try different references or save the study to the local board.
+
+Live generation requires the Electron window and a local Codex CLI connection.
 
 1. Install Node.js, npm and the Codex CLI. Run `codex login` and check `codex login status`.
 2. From the repository root, run `npm ci` and `npm run build`.

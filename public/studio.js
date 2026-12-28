@@ -1,5 +1,6 @@
 import { catalog, palettes, words, visual, recommend } from './taste.mjs'
 import { studio } from './objects.mjs'
+import { presetFor, previewSequence } from './preview.mjs'
 const $ = (id) => document.getElementById(id)
 const icons = () => window.lucide.createIcons()
 const state = JSON.parse(localStorage.getItem('forma-v1') || 'null') || {
@@ -23,18 +24,23 @@ let zoom = 1,
   stopReel,
   ranking,
   pair
+const piece = (id) => catalog[id] ?? state.board.find((ref) => ref.id === id)
 const photo = (id) =>
-  '<span class="photo" style="background-position:' +
-  ((id % 4) * 100) / 3 +
-  '% ' +
-  Math.floor(id / 4) * 50 +
-  '%' +
-  (state.images[id]
-    ? ';background-image:url(/generated/' +
-      state.images[id] +
-      ');background-size:cover;background-position:center'
-    : '') +
-  '"></span>'
+  id < 0
+    ? '<span class="photo" style="background-image:url(' +
+      piece(id).image +
+      ');background-size:cover;background-position:center"></span>'
+    : '<span class="photo" style="background-position:' +
+      ((id % 4) * 100) / 3 +
+      '% ' +
+      Math.floor(id / 4) * 50 +
+      '%' +
+      (state.images[id]
+        ? ';background-image:url(/generated/' +
+          state.images[id] +
+          ');background-size:cover;background-position:center'
+        : '') +
+      '"></span>'
 const card = (id, action) =>
   '<button class="piece" data-' +
   action +
@@ -99,7 +105,7 @@ space.onwheel = (e) => {
   )
 }
 space.onpointerdown = (e) => {
-  if (e.target.closest('#toolbar,#tools')) return
+  if (e.target.closest('#toolbar,#selection,#tools')) return
   const el = e.target.closest('.reference')
   const ref = el && state.board.find((r) => r.id === Number(el.dataset.id))
   pan = {
@@ -140,7 +146,8 @@ space.onpointerup = (e) => {
     state.board = state.board.filter((r) => r !== ref).concat(ref)
     save()
     drawBoard()
-  } else inspect(ref.id)
+  } else if (selection) toggleReference(ref.id)
+  else inspect(ref.id)
 }
 space.onpointercancel = () => {
   pan = null
@@ -170,8 +177,10 @@ function drawBoard() {
       ({ id, x, y, width }) =>
         '<button class="reference" data-id="' +
         id +
-        '" aria-label="' +
-        catalog[id].name +
+        '" ' +
+        (selection ? 'aria-pressed="' + selection.has(id) + '" ' : '') +
+        'aria-label="' +
+        piece(id).name +
         '" style="left:' +
         x +
         'px;top:' +
@@ -181,15 +190,121 @@ function drawBoard() {
         'px">' +
         photo(id) +
         '<span class="label">' +
-        catalog[id].name +
+        piece(id).name +
         '</span>' +
-        (state.saved.includes(id)
-          ? '<span class="pin"><i data-lucide="bookmark"></i></span>'
-          : '') +
+        (selection
+          ? '<span class="pick-mark">' +
+            (selection.has(id) ? '✓' : '+') +
+            '</span>'
+          : state.saved.includes(id)
+            ? '<span class="pin"><i data-lucide="bookmark"></i></span>'
+            : '') +
         '</button>',
     )
     .join('')
   icons()
+}
+let selection = null
+function selectReferences(ids) {
+  selection = ids ? new Set(ids) : null
+  $('toolbar').hidden = !!selection
+  $('selection').hidden = !selection
+  $('selectionCount').textContent = selection?.size
+    ? selection.size + ' of 3 selected'
+    : 'Select up to 3 images'
+  $('makeStudy').disabled = !selection?.size
+  drawBoard()
+}
+function toggleReference(id) {
+  if (selection.has(id)) selection.delete(id)
+  else if (selection.size < 3) selection.add(id)
+  else return showMessage('Remove a reference to select another.')
+  selectReferences(selection)
+}
+board.onclick = (event) => {
+  const reference = event.target.closest('.reference')
+  if (!reference || event.detail) return
+  const id = Number(reference.dataset.id)
+  if (selection) toggleReference(id)
+  else inspect(id)
+}
+$('combine').onclick = () => selectReferences([])
+$('cancelMix').onclick = () => selectReferences(null)
+$('makeStudy').onclick = () => {
+  const ids = [...selection]
+  selectReferences(null)
+  const preset = presetFor(ids.map((id) => model(id)))
+  open(
+    '<small>SIMULATED GENERATION</small><h2>Building your study</h2><div class="mix-images">' +
+      ids.map((id) => photo(id)).join('') +
+      '</div><p id="mixStep" role="status">Reviewing your references</p><div class="track"><i id="mixProgress"></i></div><div class="bar"><button id="skipMix">Skip animation</button></div>',
+  )
+  const finish = () => showPreset(preset, ids)
+  stopReel = previewSequence($('mixStep'), $('mixProgress'), finish)
+  $('skipMix').onclick = finish
+}
+function showPreset(preset, ids) {
+  open(
+    '<small>DEMO · PREBUILT MODEL</small><h2>' +
+      preset.name +
+      '</h2><div class="stage" id="stage"></div><p>' +
+      preset.description +
+      ' Drag to rotate.</p><div class="bar"><button id="again">Change references</button><button id="keepMix" class="primary">Save to board</button></div>' +
+      harnessLink,
+  )
+  viewer = studio($('stage'), preset)
+  enableRotation($('stage'))
+  $('again').onclick = () => {
+    panel.close()
+    selectReferences(ids)
+  }
+  $('keepMix').onclick = () => {
+    const id = Math.min(0, ...state.board.map((r) => r.id)) - 1
+    const x = Math.max(0, ...state.board.map((r) => r.x + r.width)) + 24
+    const thumbnail = document.createElement('canvas')
+    thumbnail.width = 384
+    thumbnail.height = 341
+    const canvas = viewer.canvas
+    const scale = Math.min(
+      thumbnail.width / canvas.width,
+      thumbnail.height / canvas.height,
+    )
+    const width = canvas.width * scale
+    const height = canvas.height * scale
+    const ctx = thumbnail.getContext('2d')
+    ctx.fillStyle = '#eeeae3'
+    ctx.fillRect(0, 0, thumbnail.width, thumbnail.height)
+    ctx.drawImage(
+      canvas,
+      (thumbnail.width - width) / 2,
+      (thumbnail.height - height) / 2,
+      width,
+      height,
+    )
+    const image = thumbnail.toDataURL('image/jpeg', 0.84)
+    state.board.push({
+      id,
+      x,
+      y: 0,
+      width: 320,
+      image,
+      ...preset,
+      material: 'Prebuilt study',
+    })
+    const sources = ids.filter((id) => id >= 0)
+    if (sources.length)
+      record(
+        sources.map((id) => ({
+          id,
+          kind: 'study',
+          weight: 0.65,
+          model: preset,
+        })),
+      )
+    else save()
+    fit()
+    panel.close()
+  }
 }
 function addReference(id) {
   const exists = state.board.find((r) => r.id === id)
@@ -210,9 +325,9 @@ function inspect(id) {
   const ref = state.board.find((r) => r.id === id)
   open(
     '<small>' +
-      catalog[id].material +
+      piece(id).material +
       '</small><h2>' +
-      catalog[id].name +
+      piece(id).name +
       '</h2><div class="reference-photo">' +
       photo(id) +
       '</div><div class="bar"><button id="savePiece">' +
@@ -226,11 +341,13 @@ function inspect(id) {
     save()
     drawBoard()
   }
-  $('savePiece').onclick = () => bookmark(id)
+  if (id < 0) $('savePiece').remove()
+  else $('savePiece').onclick = () => bookmark(id)
   $('generate').onclick = () => generate(id)
   $('explore').onclick = () => study(id)
   $('removeRef').onclick = () => {
     state.board = state.board.filter((r) => r !== ref)
+    if (id < 0) delete state.models[id]
     save()
     panel.close()
   }
@@ -278,7 +395,7 @@ $('style').onclick = () => {
   $('done').onclick = () => panel.close()
 }
 function model(id) {
-  return { ...catalog[id], ...state.models[id] }
+  return { ...piece(id), ...state.models[id] }
 }
 function choose(ids) {
   record(
@@ -402,7 +519,7 @@ function bookmark(id) {
 function study(id) {
   open(
     '<small>3D STUDY</small><h2>' +
-      catalog[id].name +
+      piece(id).name +
       '</h2><div class="stage" id="stage"></div><p>Drag to rotate. Adjust the proportions and finish, or render a short video.</p><div class="bar"><button id="savePiece">' +
       (state.saved.includes(id) ? 'Saved' : 'Save') +
       '</button><button id="render">Render clip</button><button id="generate" class="primary">Generate</button></div><div class="bar"><label>Width <input id="width" type="range" min="70" max="140" value="' +
@@ -413,6 +530,24 @@ function study(id) {
   )
   const stage = $('stage')
   viewer = studio(stage, model(id))
+  enableRotation(stage)
+  if (id < 0) $('savePiece').remove()
+  else $('savePiece').onclick = () => bookmark(id)
+  $('generate').onclick = () => generate(id)
+  $('render').onclick = () => clip(id)
+  const customize = () => {
+    state.models[id] = {
+      shape: model(id).shape,
+      scale: $('width').value / 100,
+      color: parseInt($('finish').value.slice(1), 16),
+    }
+    save()
+    viewer.dispose()
+    viewer = studio(stage, model(id))
+  }
+  $('width').onchange = $('finish').onchange = customize
+}
+function enableRotation(stage) {
   let angle = 0.58,
     anchor
   stage.onpointerdown = (e) => {
@@ -427,27 +562,17 @@ function study(id) {
     }
   }
   stage.onpointerup = () => (anchor = undefined)
-  $('savePiece').onclick = () => bookmark(id)
-  $('generate').onclick = () => generate(id)
-  $('render').onclick = () => clip(id)
-  const customize = () => {
-    state.models[id] = {
-      ...model(id),
-      scale: $('width').value / 100,
-      color: parseInt($('finish').value.slice(1), 16),
-    }
-    save()
-    viewer.dispose()
-    viewer = studio(stage, model(id))
-    viewer.draw(angle)
-  }
-  $('width').onchange = $('finish').onchange = customize
 }
+const harnessLink =
+  '<a class="setup" href="https://github.com/Shellishack/scour-demo#electron-and-local-codex" target="_blank" rel="noopener noreferrer">Live generation with Codex CLI · Electron setup ↗</a>'
 async function generate(id) {
-  if (!window.formaDesktop) {
-    open(
-      '<small>DESKTOP GENERATION</small><h2>Connect a local harness</h2><p>Image and 3D generation require a local Codex CLI connection. This web demo uses the included studies.</p><a class="setup" href="https://github.com/Shellishack/scour-demo#electron-and-local-codex" target="_blank" rel="noopener noreferrer">Try the Electron build on GitHub ↗</a>',
-    )
+  if (!window.formaDesktop || id < 0) {
+    panel.close()
+    selectReferences([id])
+    if (!window.formaDesktop)
+      showMessage(
+        'Web preview uses prebuilt models. Live generation requires Electron and Codex CLI.',
+      )
     return
   }
   open(
@@ -509,7 +634,7 @@ function clip(id) {
     const url = URL.createObjectURL(new Blob(chunks, { type: 'video/webm' }))
     open(
       '<small>RENDERED CLIP</small><h2>' +
-        catalog[id].name +
+        piece(id).name +
         '</h2><video style="width:100%" controls loop autoplay muted></video><div class="bar"><a download="forma-' +
         id +
         '.webm" href="' +

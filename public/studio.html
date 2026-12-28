@@ -40,9 +40,15 @@
       <div id="toolbar">
         <button id="add"><i data-lucide="plus"></i>Add reference</button>
         <button id="style"><i data-lucide="palette"></i>Palette & mood</button>
+        <button id="combine"><i data-lucide="layers"></i>Combine</button>
         <button id="compare" class="primary">
           <i data-lucide="columns-2"></i>Compare
         </button>
+      </div>
+      <div id="selection" hidden>
+        <button id="cancelMix">Cancel</button>
+        <span id="selectionCount" aria-live="polite"></span>
+        <button id="makeStudy" class="primary">Generate preview</button>
       </div>
       <div id="tools">
         <button id="minus" aria-label="Zoom out">

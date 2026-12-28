@@ -465,7 +465,8 @@ dialog p {
   }
 }
 
-#toolbar {
+#toolbar,
+#selection {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
@@ -478,6 +479,19 @@ dialog p {
   border: 1px solid var(--line);
   box-shadow: 0 3px 15px #3b362215;
 }
+#toolbar[hidden],
+#selection[hidden] {
+  display: none;
+}
+#selection {
+  align-items: center;
+  white-space: nowrap;
+  gap: 12px;
+}
+#selectionCount {
+  font-size: 13px;
+}
+#selection .primary,
 #toolbar .primary {
   width: auto;
   margin: 0;
@@ -498,6 +512,83 @@ dialog p {
 }
 .reference:active {
   cursor: grabbing;
+}
+.reference[aria-pressed='true'] {
+  outline: 3px solid var(--green);
+  outline-offset: 4px;
+}
+.pick-mark {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #fffefa;
+  font-size: 22px;
+}
+.reference[aria-pressed='true'] .pick-mark {
+  color: white;
+  background: var(--green);
+}
+.mix-images {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  padding: 32px 10px;
+  overflow: hidden;
+  background: #f3f1eb;
+  border-radius: 14px;
+}
+.mix-images .photo {
+  width: min(32%, 180px);
+  box-shadow: 0 6px 18px #32271926;
+  animation: blend 3.6s ease-in-out forwards;
+}
+.mix-images .photo:first-child {
+  --shift: 88%;
+  --turn: -10deg;
+}
+.mix-images .photo:last-child {
+  --shift: -88%;
+  --turn: 10deg;
+}
+.mix-images .photo:only-child {
+  --shift: 0%;
+}
+@keyframes blend {
+  0% {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  20% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  50% {
+    transform: rotate(var(--turn, 0deg)) scale(0.92);
+  }
+  78% {
+    transform: translateX(var(--shift, 0%)) scale(0.8);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(var(--shift, 0%)) scale(0.55);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mix-images .photo {
+    animation: none;
+  }
+}
+#mixStep {
+  text-align: center;
+}
+#mixProgress {
+  width: 0;
 }
 .reference:hover,
 .reference:focus-visible {
@@ -574,13 +665,14 @@ dialog p {
     display: none;
   }
 }
-@media (max-width: 850px) {
+@media (max-width: 1000px) {
   #tools {
     bottom: 84px;
     left: 50%;
     transform: translateX(-50%);
   }
-  #toolbar {
+  #toolbar,
+  #selection {
     bottom: 17px;
   }
   #toolbar button {
@@ -588,16 +680,25 @@ dialog p {
     padding: 11px 12px;
   }
 }
-@media (max-width: 480px) {
-  #toolbar button {
-    padding: 11px 8px;
+@media (max-width: 610px) {
+  #selection {
     gap: 5px;
+  }
+  #selectionCount,
+  #selection button,
+  #selection .primary,
+  #toolbar button,
+  #toolbar .primary {
+    font-size: 11px;
+    padding: 11px 6px;
   }
   #toolbar svg {
     display: none;
   }
-  #toolbar .primary {
-    padding: 11px 12px;
+}
+@media (max-width: 480px) {
+  #toolbar button {
+    gap: 5px;
   }
   .avatar {
     display: none;

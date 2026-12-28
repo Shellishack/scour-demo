@@ -66,7 +66,82 @@ export function studio(host, object) {
       0,
       m,
     )
-  if (shape === 'mora' || shape === 'petal') {
+  if (shape === 'crescent' || shape === 'halo') {
+    const leather = shape === 'crescent'
+    const frame = leather ? timber : chrome
+    const cushion = new T.MeshStandardMaterial({
+      color: leather ? 0xb97541 : color,
+      roughness: 0.8,
+    })
+    const curve = (radius, y, z, start, end) =>
+      Array.from({ length: 32 }, (_, i) => {
+        const a = start + ((end - start) * i) / 31
+        return [Math.sin(a) * radius, y, z - Math.cos(a) * radius]
+      })
+    if (leather) {
+      column(0.58, 0.14, 0.07, timber)
+      column(0.49, 0.08, 0.17, timber)
+      for (let i = 0; i < 9; i++) {
+        const a = (i - 4) * 0.35
+        const back = pad(
+          0.32,
+          0.83,
+          0.32,
+          Math.sin(a) * 0.62,
+          0.65,
+          -Math.cos(a) * 0.62,
+          0.15,
+        )
+        back.rotation.y = -a
+        back.rotation.x = -0.12
+      }
+      tube(curve(0.62, 0.96, 0, -1.55, 1.55), 0.145, mat)
+    } else {
+      for (const x of [-0.6, 0.6]) {
+        tube(
+          [
+            [x, 0.04, -0.48],
+            [x, 0.04, 0.57],
+            [x, 0.55, 0.57],
+            [x, 0.74, 0.38],
+            [x, 0.79, -0.46],
+            [x, 1.08, -0.56],
+          ],
+          0.034,
+          frame,
+        )
+      }
+      tube(curve(0.62, 1.03, -0.12, -0.95, 0.95), 0.035, frame)
+      pad(1.04, 0.58, 0.28, 0, 0.82, -0.43, 0.13, cushion).rotation.x = -0.24
+    }
+    pad(1.12, 0.27, 1.03, 0, 0.37, 0.06, 0.13, cushion)
+    tube(curve(0.53, 0.39, 0.06, -2.1, 2.1), 0.014, frame)
+  } else if (shape === 'ripple') {
+    mat.roughness = 0.23
+    const stone = new T.MeshStandardMaterial({
+      color: 0xe5d1b0,
+      roughness: 0.7,
+    })
+    const outline = new T.Shape()
+    for (let i = 0; i <= 180; i++) {
+      const a = (i * pi) / 90,
+        r = 0.53 + 0.075 * Math.cos(12 * a)
+      outline[i ? 'lineTo' : 'moveTo'](r * Math.cos(a), r * Math.sin(a))
+    }
+    mesh(
+      new T.ExtrudeGeometry(outline, {
+        depth: 0.64,
+        bevelSize: 0.018,
+        bevelThickness: 0.02,
+        bevelSegments: 4,
+      }),
+      0,
+      0.02,
+      0,
+    ).rotation.x = -pi / 2
+    column(0.66, 0.035, 0.68, chrome)
+    column(0.9, 0.105, 0.75, stone)
+  } else if (shape === 'mora' || shape === 'petal') {
     if (shape === 'mora') {
       column(0.48, 0.48, 0.24)
       column(0.94, 0.16, 0.56)
