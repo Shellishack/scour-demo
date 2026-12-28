@@ -2,16 +2,16 @@ const { app, BrowserWindow } = require('electron')
 const { spawn } = require('node:child_process')
 const path = require('node:path')
 const { randomUUID } = require('node:crypto')
-const origin = 'http://127.0.0.1:3037'
+const origin = 'http://127.0.0.1:3038'
 let server
 app.whenReady().then(async () => {
   const root = path.resolve(__dirname, '..')
   const token = randomUUID()
   server = spawn('node', ['server.mjs', '--production'], {
     cwd: root,
-    env: { ...process.env, FORMA_DESKTOP_TOKEN: token },
+    env: { ...process.env, FORMA_DESKTOP_TOKEN: token, FORMA_PORT: '3038' },
     windowsHide: true,
-    stdio: 'ignore',
+    stdio: 'inherit',
   })
   const win = new BrowserWindow({
     width: 1480,
@@ -20,7 +20,7 @@ app.whenReady().then(async () => {
     minHeight: 600,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
-      partition: 'forma-desktop',
+      partition: 'persist:forma-desktop',
       sandbox: true,
       contextIsolation: true,
       nodeIntegration: false,
@@ -35,6 +35,19 @@ app.whenReady().then(async () => {
     },
   )
   server.on('exit', () => app.quit())
+  win.webContents.session.on('will-download', (_, item, contents) => {
+    if (
+      contents !== win.webContents ||
+      item.getFilename() !== 'forma-study.glb'
+    )
+      return
+    const file = 'forma-study-' + randomUUID().slice(0, 8) + '.glb'
+    item.setSavePath(path.join(app.getPath('downloads'), file))
+    item.once('done', (_, state) => {
+      if (!contents.isDestroyed())
+        contents.send('forma-export', state === 'completed' ? file : null)
+    })
+  })
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   win.webContents.on('will-navigate', (event, url) => {
     if (new URL(url).origin !== origin) event.preventDefault()

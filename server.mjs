@@ -1,7 +1,7 @@
 import { createServer } from 'node:http'
 import next from 'next'
 const hostname = '127.0.0.1',
-  port = 3037
+  port = Number(process.env.FORMA_PORT || 3037)
 const app = next({
   dev: !process.argv.includes('--production'),
   hostname,

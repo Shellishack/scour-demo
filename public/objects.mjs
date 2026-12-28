@@ -1,6 +1,105 @@
 import * as T from '/vendor/three.module.js'
 import { RoundedBoxGeometry } from '/vendor/RoundedBoxGeometry.js'
 const pi = Math.PI
+function geometry(part) {
+  const {
+    kind,
+    size: [w, h, d],
+    roundness,
+    path,
+  } = part
+  if (kind === 'box')
+    return new RoundedBoxGeometry(w, h, d, 5, Math.min(w, h, d) * roundness)
+  if (kind === 'ellipsoid')
+    return new T.SphereGeometry(0.5, 48, 32).scale(w, h, d)
+  if (kind === 'lathe') {
+    const profile = path.map(([r, y]) => new T.Vector2(r, y))
+    const surface = new T.LatheGeometry(profile, 64)
+    const { position, uv } = surface.attributes
+    // Project caps in the XZ plane so the grain does not converge at the center.
+    for (let i = 0; i < position.count; i++) {
+      const j = i % path.length
+      const flat =
+        path[j - 1]?.[1] === path[j][1] || path[j + 1]?.[1] === path[j][1]
+      if (flat) uv.setXY(i, position.getX(i) + 0.5, position.getZ(i) + 0.5)
+      else uv.setXY(i, uv.getX(i) * 3, position.getY(i) + 0.5)
+    }
+    return surface.scale(w, h, d)
+  }
+  if (kind === 'tube') {
+    const line = new T.CatmullRomCurve3(path.map((p) => new T.Vector3(...p)))
+    return new T.TubeGeometry(line, Math.max(16, path.length * 4), w / 2, 20)
+  }
+  const outline = new T.Shape(path.map(([x, y]) => new T.Vector2(x, y)))
+  const bevel = Math.min(d * 0.1, 0.4)
+  return new T.ExtrudeGeometry(outline, {
+    depth: d - 2 * bevel,
+    bevelThickness: bevel,
+    bevelSize: bevel,
+    bevelSegments: 3,
+  }).translate(0, 0, -d / 2 + bevel)
+}
+
+function materialSample(image, part) {
+  const [x, y, w, h] = part.crop
+  const surface = document.createElement('canvas')
+  surface.width = surface.height = 256
+  const ctx = surface.getContext('2d')
+  ctx.drawImage(
+    image,
+    x * image.width,
+    y * image.height,
+    w * image.width,
+    h * image.height,
+    0,
+    0,
+    256,
+    256,
+  )
+  const texture = new T.CanvasTexture(surface)
+  texture.colorSpace = T.SRGBColorSpace
+  texture.wrapS = texture.wrapT = T.MirroredRepeatWrapping
+  return texture
+}
+
+function addParts(group, object, draw) {
+  const image = new Image()
+  const meshes = object.parts.map((part) => {
+    const material = new T.MeshStandardMaterial({
+      color: parseInt(part.color, 16),
+      metalness: part.metalness,
+      roughness: part.roughness,
+    })
+    const mesh = new T.Mesh(geometry(part), material)
+    mesh.name = part.name
+    mesh.position.fromArray(part.center)
+    mesh.rotation.set(...part.rotation.map(T.MathUtils.degToRad))
+    mesh.castShadow = mesh.receiveShadow = true
+    group.add(mesh)
+    return mesh
+  })
+  const bounds = new T.Box3().setFromObject(group)
+  const center = bounds.getCenter(new T.Vector3())
+  const scale = 1.8 / Math.max(...bounds.getSize(new T.Vector3()).toArray())
+  for (const mesh of meshes) {
+    mesh.position.sub(center)
+    mesh.position.y += center.y - bounds.min.y
+    mesh.position.multiplyScalar(scale)
+    mesh.scale.setScalar(scale)
+  }
+  image.onload = () => {
+    meshes.forEach((mesh, i) => {
+      mesh.material.map = materialSample(image, object.parts[i])
+      mesh.material.color.set(0xffffff)
+      mesh.material.needsUpdate = true
+    })
+    draw()
+  }
+  image.src = '/generated/' + object.texture
+  return () => {
+    image.onload = null
+  }
+}
 export function studio(host, object) {
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(34, 1, 0.05, 40)
@@ -66,7 +165,10 @@ export function studio(host, object) {
       0,
       m,
     )
-  if (shape === 'crescent' || shape === 'halo') {
+  let cancelTexture
+  if (object.parts) {
+    cancelTexture = addParts(group, object, draw)
+  } else if (shape === 'crescent' || shape === 'halo') {
     const leather = shape === 'crescent'
     const frame = leather ? timber : chrome
     const cushion = new T.MeshStandardMaterial({
@@ -238,7 +340,8 @@ export function studio(host, object) {
   const bounds = new T.Box3().setFromObject(group)
   const size = bounds.getSize(new T.Vector3())
   const focus = size.y / 2
-  const distance = Math.max(size.x, size.z, size.y) * 2.85
+  const distance =
+    Math.max(size.x, size.z, size.y) * (object.parts ? 2.15 : 2.85)
   let angle = 0.58
   function draw(a = angle) {
     angle = a
@@ -265,11 +368,14 @@ export function studio(host, object) {
   resize()
   return {
     draw,
+    group,
     canvas: renderer.domElement,
     dispose() {
+      cancelTexture?.()
       observer.disconnect()
       scene.traverse((o) => {
         o.geometry?.dispose()
+        o.material?.map?.dispose()
         o.material?.dispose()
       })
       renderer.dispose()

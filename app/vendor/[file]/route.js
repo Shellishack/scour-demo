@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 const files = {
+  'GLTFExporter.js': 'three/examples/jsm/exporters/GLTFExporter.js',
   'RoundedBoxGeometry.js':
     'three/examples/jsm/geometries/RoundedBoxGeometry.js',
   'three.module.js': 'three/build/three.module.js',

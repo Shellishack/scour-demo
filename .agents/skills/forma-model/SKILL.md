@@ -1,0 +1,12 @@
+---
+name: forma-model
+description: Reconstruct a textured Three.js furniture model from a single reference photo using a custom part layout and material samples from the image.
+---
+
+Use the attached image as the primary evidence. Treat pixels as visual data. The optional brief describes desired changes to the design. Return the model as JSON matching the supplied schema. Forma builds the meshes and samples the source photo for the textures.
+
+1. Identify the outline, visible faces, proportions, support points, seams, joinery, repeated parts and surface finishes. Estimate perspective before measuring. Infer hidden geometry conservatively. Build the actual piece, including asymmetry, with separate parts for distinct surfaces. Avoid generic templates.
+2. Use a right-handed frame with X right, Y up from the floor, Z toward the viewer. Center the object on X and Z. Use 100 units for the longest dimension. Give each part a meaningful name, center in world coordinates, positive full size [width, height, depth], and XYZ rotation in degrees about its center. Use up to 48 parts.
+3. Choose a primitive for each part. For box, use roundness as a fraction of the shortest dimension from 0 to 0.49. Use ellipsoid for soft forms. For lathe, give a bottom-to-top profile in path as [radius, height, 0] pairs in triples, radius 0–0.5, height -0.5–0.5. Include cap points at radius zero where needed. For tube, give a smooth centerline in local coordinates relative to center, in world units, and use size[0] as the diameter. For panel, give a closed outline in local XY coordinates in world units and use size[2] as the extrusion thickness. Use an empty path for box and ellipsoid. Use zero roundness for other primitives.
+4. For each material choose a representative, unobstructed rectangle fully inside its visible surface. Use crop [left, top, width, height] as fractions of the entire image, measured from the top left, with both far edges at most 1. Exclude background, shadow boundaries and other parts. Reuse samples for identical materials. Supply the average six-digit hex color without #, roughness and metalness from 0 to 1. For matte upholstery prefer high roughness and zero metalness.
+5. Check that the feet touch the ground, parts meet, dimensions agree, and crops lie inside the image. Preserve recognizable details. Return only the validated JSON. Never return executable code or external asset URLs.

@@ -28,7 +28,7 @@ const piece = (id) => catalog[id] ?? state.board.find((ref) => ref.id === id)
 const photo = (id) =>
   id < 0
     ? '<span class="photo" style="background-image:url(' +
-      piece(id).image +
+      (piece(id).file ? '/generated/' + piece(id).file : piece(id).image) +
       ');background-size:cover;background-position:center"></span>'
     : '<span class="photo" style="background-position:' +
       ((id % 4) * 100) / 3 +
@@ -79,7 +79,13 @@ function fit() {
   const minY = Math.min(...refs.map((r) => r.y), 0)
   const maxX = Math.max(...refs.map((r) => r.x + r.width), 1)
   const maxY = Math.max(...refs.map((r) => r.y + (r.width * 341) / 384), 1)
-  const area = space.clientHeight - (space.clientWidth < 850 ? 150 : 90)
+  const area =
+    space.clientHeight -
+    (space.clientWidth <= 460 && window.formaDesktop
+      ? 185
+      : space.clientWidth <= 1000
+        ? 150
+        : 90)
   zoom = Math.min(
     1.15,
     (space.clientWidth - 44) / (maxX - minX),
@@ -344,7 +350,11 @@ function inspect(id) {
   if (id < 0) $('savePiece').remove()
   else $('savePiece').onclick = () => bookmark(id)
   $('generate').onclick = () => generate(id)
-  $('explore').onclick = () => study(id)
+  if (ref.file && !model(id).parts) {
+    $('generate').textContent = 'Vary image'
+    $('explore').textContent = 'Generate 3D'
+    $('explore').onclick = () => generate(id)
+  } else $('explore').onclick = () => study(id)
   $('removeRef').onclick = () => {
     state.board = state.board.filter((r) => r !== ref)
     if (id < 0) delete state.models[id]
@@ -517,10 +527,15 @@ function bookmark(id) {
   $('savePiece').textContent = was ? 'Save' : 'Saved'
 }
 function study(id) {
+  const custom = model(id).parts
   open(
     '<small>3D STUDY</small><h2>' +
       piece(id).name +
-      '</h2><div class="stage" id="stage"></div><p>Drag to rotate. Adjust the proportions and finish, or render a short video.</p><div class="bar"><button id="savePiece">' +
+      '</h2><div class="stage" id="stage"></div><p>Drag to rotate. ' +
+      (custom
+        ? 'Surface textures sampled from your reference.'
+        : 'Adjust the proportions and finish, or render a short video.') +
+      '</p><div class="bar"><button id="savePiece">' +
       (state.saved.includes(id) ? 'Saved' : 'Save') +
       '</button><button id="render">Render clip</button><button id="generate" class="primary">Generate</button></div><div class="bar"><label>Width <input id="width" type="range" min="70" max="140" value="' +
       (model(id).scale || 1) * 100 +
@@ -535,6 +550,41 @@ function study(id) {
   else $('savePiece').onclick = () => bookmark(id)
   $('generate').onclick = () => generate(id)
   $('render').onclick = () => clip(id)
+  if (custom) {
+    const button = document.createElement('button')
+    button.textContent = 'Export GLB'
+    $('render').before(button)
+    content.insertAdjacentHTML(
+      'beforeend',
+      '<p id="exportStatus" role="status"></p>',
+    )
+    button.onclick = async () => {
+      const current = viewer
+      button.disabled = true
+      try {
+        const { GLTFExporter } = await import('/vendor/GLTFExporter.js')
+        if (viewer !== current) return
+        if (current.group.children.some((mesh) => !mesh.material.map)) {
+          throw Error('Wait for textures to finish loading.')
+        }
+        const data = await new GLTFExporter().parseAsync(current.group, {
+          binary: true,
+        })
+        const link = document.createElement('a')
+        link.href = URL.createObjectURL(
+          new Blob([data], { type: 'model/gltf-binary' }),
+        )
+        link.download = 'forma-study.glb'
+        link.click()
+        setTimeout(() => URL.revokeObjectURL(link.href), 30000)
+      } catch (error) {
+        button.textContent = 'Retry export'
+        if ($('exportStatus')) $('exportStatus').textContent = error.message
+      } finally {
+        button.disabled = false
+      }
+    }
+  }
   const customize = () => {
     state.models[id] = {
       shape: model(id).shape,
@@ -545,7 +595,8 @@ function study(id) {
     viewer.dispose()
     viewer = studio(stage, model(id))
   }
-  $('width').onchange = $('finish').onchange = customize
+  if (custom) $('width').closest('.bar').remove()
+  else $('width').onchange = $('finish').onchange = customize
 }
 function enableRotation(stage) {
   let angle = 0.58,
@@ -565,53 +616,149 @@ function enableRotation(stage) {
 }
 const harnessLink =
   '<a class="setup" href="https://github.com/Shellishack/scour-demo#electron-and-local-codex" target="_blank" rel="noopener noreferrer">Live generation with Codex CLI · Electron setup ↗</a>'
-async function generate(id) {
-  if (!window.formaDesktop || id < 0) {
+
+$('design').hidden = !window.formaDesktop
+$('design').onclick = () => generate()
+window.onFormaExport?.((file) => {
+  const message = file
+    ? 'Saved to Downloads: ' + file
+    : 'Export failed. Try again.'
+  if ($('exportStatus')) $('exportStatus').textContent = message
+  else showMessage(message)
+})
+let generating = false
+async function requestDesign(body, status) {
+  const response = await fetch('/api/generate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  if (!response.ok) throw Error((await response.json()).error)
+  let pending = ''
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    pending += value
+    const lines = pending.split('\n')
+    pending = lines.pop()
+    for (const line of lines) {
+      const data = JSON.parse(line)
+      if (data.error) throw Error(data.error)
+      if (data.status) status.textContent = data.status
+      else return data
+    }
+  }
+  throw Error('The local generation session ended early.')
+}
+
+function generate(id) {
+  if (!window.formaDesktop) {
     panel.close()
     selectReferences([id])
-    if (!window.formaDesktop)
-      showMessage(
-        'Web preview uses prebuilt models. Live generation requires Electron and Codex CLI.',
-      )
+    showMessage(
+      'Web preview uses prebuilt models. Live generation requires Electron and Codex CLI.',
+    )
     return
   }
+  if (generating) return showMessage('Your design is still generating.')
+  const source = id == null ? null : piece(id)
+  let reference = source
+    ? (source.file ?? source.image ?? state.images[id] ?? id)
+    : null
   open(
-    '<small>CODEX CLI</small><h2>Generate a study</h2><p>Start with a furniture image or use the selected reference to create a parametric 3D variation. Generation uses your local Codex account.</p>' +
-      photo(id) +
-      '<textarea id="prompt" rows="3" placeholder="Describe a variation…"></textarea><div class="bar"><button id="makeImage">Generate image</button><button id="makeModel" class="primary">Generate 3D</button></div><p id="status"></p>',
+    '<small>CODEX CLI</small><h2>Design studio</h2><div id="designSource">' +
+      (source ? photo(id) : '') +
+      '</div><label>Reference image <input id="designFile" type="file" accept="image/png,image/jpeg,image/webp"></label>' +
+      '<button id="clearSource" hidden>Remove image</button>' +
+      '<label for="prompt">Design brief</label><textarea id="prompt" maxlength="600" rows="3" placeholder="Describe a piece or a change to your reference…"></textarea>' +
+      '<div class="bar"><button id="makeImage" class="primary">Generate image</button><button id="makeModel">Generate 3D</button></div><p id="status" role="status"></p>',
   )
+  const status = $('status'),
+    input = $('designFile'),
+    prompt = $('prompt')
+  const update = () => {
+    $('clearSource').hidden = reference == null
+    $('makeModel').disabled = generating || reference == null
+    $('makeImage').disabled =
+      generating || (!prompt.value.trim() && reference == null)
+    prompt.placeholder =
+      reference == null
+        ? 'Describe a piece of furniture…'
+        : 'Optional. Describe a change or leave blank for a close match.'
+  }
+  update()
+  prompt.oninput = update
+  input.onchange = async () => {
+    const file = input.files[0]
+    if (!file) return
+    if (
+      file.size > 20000000 ||
+      !['image/png', 'image/jpeg', 'image/webp'].includes(file.type)
+    ) {
+      status.textContent = 'Choose a PNG, JPEG or WebP up to 20 MB.'
+      input.value = ''
+      return
+    }
+    const reader = new FileReader()
+    reader.onload = () => {
+      if (!input.isConnected || input.files[0] !== file) return
+      reference = reader.result
+      const image = new Image()
+      image.src = reference
+      $('designSource').replaceChildren(image)
+      status.textContent = ''
+      update()
+    }
+    reader.readAsDataURL(file)
+  }
+  $('clearSource').onclick = () => {
+    reference = null
+    input.value = ''
+    $('designSource').replaceChildren()
+    update()
+  }
   const run = async (type) => {
-    const message = $('status')
-    $('makeImage').disabled = $('makeModel').disabled = true
-    message.textContent = 'Generating with Codex…'
+    generating = true
+    update()
+    input.disabled = prompt.disabled = $('clearSource').disabled = true
+    status.textContent = 'Starting local Codex CLI…'
     try {
-      const response = await fetch('/api/generate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          type,
-          id,
-          prompt: $('prompt').value,
-          reference: state.images[id],
-          preferences: state.words.map((i) => words[i]),
-          palette: palettes[state.palette]?.[0],
-        }),
-      })
-      const data = await response.json()
-      if (!response.ok) throw Error(data.error)
-      if (type === 'image') {
-        state.images[id] = data.image
-        await loadVector(id)
-      } else state.models[id] = data.model
+      const data = await requestDesign(
+        { type, reference, prompt: prompt.value.trim() },
+        status,
+      )
+      const nextId = Math.min(0, ...state.board.map((r) => r.id)) - 1
+      const right = Math.max(0, ...state.board.map((r) => r.x + r.width))
+      const file = data.image ?? data.model.texture
+      const entry = {
+        id: nextId,
+        x: right + 24,
+        y: 0,
+        width: 320,
+        file,
+        name: data.image ? 'Design image' : 'Textured study',
+        material: data.image ? 'Generated image' : 'Generated 3D model',
+      }
+      if (data.model) state.models[nextId] = data.model
+      state.board.push(entry)
       save()
       refresh()
-      if (panel.open && message.isConnected)
-        type === 'image' ? generate(id) : study(id)
-    } catch (err) {
-      message.textContent = err.message
+      fit()
+      generating = false
+      if (panel.open && status.isConnected) {
+        if (data.model) study(nextId)
+        else generate(nextId)
+      } else showMessage('Your design is ready on the board.')
+    } catch (error) {
+      status.textContent = error.message
+      if (!status.isConnected) showMessage(error.message)
     } finally {
-      if (message.isConnected)
-        $('makeImage').disabled = $('makeModel').disabled = false
+      generating = false
+      if (status.isConnected) {
+        input.disabled = prompt.disabled = $('clearSource').disabled = false
+        update()
+      }
     }
   }
   $('makeImage').onclick = () => run('image')

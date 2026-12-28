@@ -24,15 +24,16 @@ Live generation requires the Electron window and a local Codex CLI connection.
 
 1. Install Node.js, npm and the Codex CLI. Run `codex login` and check `codex login status`.
 2. From the repository root, run `npm ci` and `npm run build`.
-3. Stop any standalone server on port 3037. Run `npm run desktop` to start Electron and its local server.
-4. Open a reference, choose **Explore in 3D**, then **Generate**. Choose an image or a 3D variation. Set `FORMA_CODEX_MODEL` if your account uses a different model.
+3. Run `npm run desktop` to start Electron and its local server on port 3038. The web preview can stay on port 3037.
+4. Choose **Design** on the board, or **Generate** on an existing reference. Enter a brief, choose a PNG, JPEG or WebP, or use both. Click **Generate image** to create a new reference. Click **Generate 3D** with an image selected to build a textured study.
 
 ## Explore
 
 - Drag the background to pan, scroll to zoom, and move individual references by dragging them. Select a reference to inspect, resize, save or remove it. Use Compare to pick either image, both or neither. Direction and palette choices are optional.
 - Taste profile shows recommendations, lets you remove individual signals and supports resetting the session. Selections are saved in browser local storage.
-- Explore in 3D lets you rotate a study, change its proportions and finish, or record a six-second WebM. Reels animate the model and play a recorded loop when ready. Swipe right to save and left to pass.
-- Generate calls the local Codex CLI on demand. Install and sign into Codex first. Set `FORMA_CODEX_MODEL` to a model available in your account. Image generation requires the CLI's built-in image tool. The 3D path uses the selected image and a constrained JSON description of one of the twelve shapes. The renderer builds the geometry locally without evaluating generated JavaScript. Generated images and intermediate files stay under the ignored .local directory. Generation transmits the selected reference and brief to Codex. Run this service only on a trusted local machine.
+- Explore in 3D lets you rotate a study or record a six-second WebM. Generated studies can be exported as textured GLB files. Catalog studies have editable proportions and finishes. Reels animate the model and play a recorded loop when ready. Swipe right to save and left to pass.
+- Electron invokes the project's [image skill](.agents/skills/forma-image/SKILL.md) and [model skill](.agents/skills/forma-model/SKILL.md) with the local Codex CLI. Set `FORMA_CODEX_MODEL` to override the default `gpt-6-astra`. The image skill uses the built-in image tool. The model skill returns a validated part layout with material crops, which Three.js renders as textured meshes. A single view requires estimating hidden surfaces and depth.
+- The selected reference and brief go to Codex. The app shows progress while each job runs. It stores images in the ignored `.local` directory and keeps board entries in Electron's local storage. Generated designs remain separate from the original catalog.
 
 ## Ranking experiment
 
