@@ -11,6 +11,13 @@ export default function MobilePreview() {
         overflow: 'hidden',
       }}
     >
+      <style>{`
+        @media(min-width: 460px) and (max-height: 843px) {
+          @supports (zoom: calc(100dvh / 844px)) {
+            iframe { height:844px !important; zoom:calc(100dvh / 844px) }
+          }
+        }
+      `}</style>
       <iframe
         title="Forma mobile studio"
         src="/studio.html"

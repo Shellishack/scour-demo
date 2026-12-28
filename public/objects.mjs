@@ -105,13 +105,17 @@ export function studio(host, object) {
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(34, 1, 0.05, 40)
   const renderer = new T.WebGLRenderer({
+    alpha: true,
     antialias: true,
     preserveDrawingBuffer: true,
   })
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.6))
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFShadowMap
-  scene.background = new T.Color(0xeeeae3)
+  const portrait =
+    host.closest('.studyPanel,.reelPanel') &&
+    matchMedia('(max-width:700px)').matches
+  if (!portrait) scene.background = new T.Color(0xeeeae3)
   host.replaceChildren(renderer.domElement)
   const group = new T.Group()
   scene.add(group, new T.HemisphereLight(0xfff9ef, 0xd3c6ba, 2.1))
@@ -130,6 +134,26 @@ export function studio(host, object) {
   scene.add(floor)
   const { shape, color, scale = 1, depth = 1, height = 1 } = object
   const mat = new T.MeshStandardMaterial({ color, roughness: 0.66 })
+  // Use the reference's velvet grain on the upholstered frame.
+  if (shape === 'dusk' && color === 0xb45633) {
+    const fabric = new Image()
+    fabric.onload = () => {
+      if (
+        !host.contains(renderer.domElement) ||
+        mat.color.getHex() !== 0xb45633
+      )
+        return
+      const texture = materialSample(fabric, {
+        crop: [0.238, 0.328, 0.18, 0.093],
+      })
+      texture.repeat.set(4, 5)
+      mat.map = texture
+      mat.color.setHex(0xffbe96)
+      mat.needsUpdate = true
+      draw()
+    }
+    fabric.src = object.photo
+  }
   const chrome = new T.MeshStandardMaterial({
     color: 0xbdbdbb,
     metalness: 0.65,
@@ -345,12 +369,12 @@ export function studio(host, object) {
   const focus = size.y / 2
   const distance =
     Math.max(size.x, size.z, size.y) * (object.parts ? 2.15 : 2.85)
-  let angle = 0.58
+  let angle = portrait ? -0.58 : 0.58
   function draw(a = angle) {
     angle = a
     camera.position.set(
       Math.sin(a) * distance,
-      focus + distance * 0.32,
+      focus + distance * (portrait ? 0.19 : 0.32),
       Math.cos(a) * distance,
     )
     camera.lookAt(0, focus, 0)
@@ -362,7 +386,9 @@ export function studio(host, object) {
     if (!width || !height) return
     renderer.setSize(width, height, false)
     camera.aspect = width / height
-    camera.zoom = Math.min(1, camera.aspect)
+    camera.zoom =
+      Math.min(1, camera.aspect) *
+      (portrait ? (host.closest('.reelPanel') ? 1.58 : 1.26) : 1)
     camera.updateProjectionMatrix()
     draw()
   }
@@ -373,6 +399,11 @@ export function studio(host, object) {
     draw,
     adjust(design) {
       group.scale.x = design.scale
+      if (shape === 'dusk' && mat.map) {
+        mat.map.dispose()
+        mat.map = null
+      }
+      mat.needsUpdate = true
       mat.color.setHex(design.color)
       draw()
     },

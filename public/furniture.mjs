@@ -46,12 +46,49 @@ export function furniture(
     arch(1.74, 1.32, 0.12, 0, 0.07, -1.09, mat)
     pad(1.78, 0.27, 2.16, 0, 0.18, 0.03, 0.065)
     pad(1.67, 0.27, 2.04, 0, 0.427, 0.02, 0.09, cream)
-    pad(1.75, 0.14, 1.69, 0, 0.565, 0.25, 0.064, cream)
-    for (const x of [-0.42, 0.42]) {
-      pad(0.76, 0.2, 0.42, x, 0.695, -0.73, 0.095, cream).rotation.x = 0.34
-      pad(0.05, 0.34, 1.55, x * 2.06, 0.4, 0.32, 0.023, cream)
+    // A single linen surface rolls over both rails and the footboard.
+    const quilt = new T.PlaneGeometry(2.35, 2.12, 120, 110)
+    const points = quilt.attributes.position
+    for (let i = 0; i < points.count; i++) {
+      const u = points.getX(i),
+        v = -points.getY(i) + 0.44
+      const side = Math.max(0, Math.abs(u) - 0.72)
+      const foot = Math.max(0, v - 0.93)
+      const fold = Math.hypot(side, foot)
+      const round = (d) => 0.155 * Math.tanh(d / 0.155)
+      const crease =
+        0.008 * Math.sin(23 * u + 2 * Math.cos(4 * v)) +
+        0.005 * Math.sin(44 * v + Math.sin(9 * u))
+      const ripple = 0.006 * Math.sin(27 * (u + v) + Math.sin(7 * v))
+      const x = u + Math.sign(u) * (round(side) - side + ripple * side * 2)
+      const z = v + round(foot) - foot + ripple * foot * 2
+      const y =
+        0.659 -
+        (fold - round(fold)) * 0.95 -
+        0.025 * u * u +
+        crease +
+        0.02 * Math.cos(v * 3) +
+        0.022 * Math.exp(-((v + 0.54) ** 2) * 550)
+      points.setXYZ(i, x, y, z)
     }
-    pad(1.7, 0.3, 0.08, 0, 0.43, 1.08, 0.035, cream)
+    quilt.computeVertexNormals()
+    cream.side = T.DoubleSide
+    mesh(quilt, 0, 0, 0, cream)
+    for (const x of [-0.42, 0.42]) {
+      const pillow = new T.PlaneGeometry(0.8, 0.51, 48, 30)
+      const pos = pillow.attributes.position
+      for (let i = 0; i < pos.count; i++) {
+        const u = pos.getX(i),
+          v = -pos.getY(i)
+        const loft = Math.sqrt(
+          Math.max(0, (1 - (u / 0.4) ** 2) * (1 - (v / 0.255) ** 2)),
+        )
+        pos.setXYZ(i, u, 0.15 * loft + 0.003 * Math.sin(u * 83) - v * 0.37, v)
+      }
+      pillow.computeVertexNormals()
+      mesh(pillow, x, 0.65, -0.725, cream)
+      pad(0.76, 0.12, 0.43, x, 0.615, -0.735, 0.06, cream).rotation.x = 0.22
+    }
   } else if (shape === 'lido' || shape === 'credenza' || shape === 'grove') {
     const chest = shape === 'lido',
       tall = shape === 'grove'

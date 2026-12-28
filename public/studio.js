@@ -11,7 +11,15 @@ const state = JSON.parse(localStorage.getItem('forma-v1') || 'null') || {
   models: {},
   images: {},
 }
-const save = () => localStorage.setItem('forma-v1', JSON.stringify(state))
+let phoneMode = false
+const save = () => {
+  const board = state.board?.map(({ x, y, width, ...ref }) =>
+    phoneMode
+      ? { ...ref, ...(ref.wide || { x, y, width }), phone: { x, y, width } }
+      : { ...ref, x, y, width },
+  )
+  localStorage.setItem('forma-v1', JSON.stringify({ ...state, board }))
+}
 const board = $('board'),
   space = $('space'),
   panel = $('panel'),
@@ -111,12 +119,76 @@ if (
   state.board = layout(initialBoard)
   save()
 }
+// Keep the same collection, but remember its arrangement at each breakpoint.
+const phoneLayout = layout([
+  [13, 0, 0, 350],
+  [12, 372, -112, 167],
+  [16, 10, 350, 166],
+  [15, 200, 390, 332],
+  [2, -212, -335, 288],
+  [19, 467, -397, 286],
+  [7, 480, 650, 300],
+  [6, -180, 675, 290],
+])
+
+function arrange(phone) {
+  if (phone === phoneMode) return
+  const destination = phone ? 'phone' : 'wide'
+  const source = phone ? 'wide' : 'phone'
+  let end = 640
+  for (const ref of state.board) {
+    ref[source] = { x: ref.x, y: ref.y, width: ref.width }
+    const target =
+      ref[destination] || (phone && phoneLayout.find((p) => p.id === ref.id))
+    if (target) Object.assign(ref, target)
+    else {
+      ref.x = end
+      ref.y = 0
+    }
+    end = Math.max(end, ref.x + ref.width + 28)
+  }
+  phoneMode = phone
+}
+function seedPhone() {
+  if (!state.phoneStarted) {
+    for (const item of phoneLayout) {
+      if (!state.board.some((p) => p.id === item.id))
+        state.board.push({
+          ...item,
+          x: Math.max(...state.board.map((p) => p.x + p.width), 0) + 24,
+          y: 0,
+        })
+    }
+    state.phoneStarted = true
+    save()
+  }
+}
+if (mobile.matches) seedPhone()
+arrange(mobile.matches)
 function fit(overview = false) {
   const refs = state.board
+  if (mobile.matches && !overview && refs.some((p) => p.id === 13)) {
+    const height = space.clientHeight - 65
+    zoom = Math.min(space.clientWidth / 595, height / 895)
+    x = (space.clientWidth - 548 * zoom) / 2
+    y = (height - 895 * zoom) / 2 + 215 * zoom
+    transform()
+    return
+  }
   const minX = Math.min(...refs.map((r) => r.x), 0)
   const minY = Math.min(...refs.map((r) => r.y), 0)
   const maxX = Math.max(...refs.map((r) => r.x + r.width), 1)
-  const maxY = Math.max(...refs.map((r) => r.y + (r.width * 341) / 384), 1)
+  const maxY = Math.max(
+    ...refs.map(
+      (r) =>
+        r.y +
+        r.width *
+          (mobile.matches
+            ? { 12: 1.88, 16: 1.65, 15: 0.64 }[r.id] || 0.888
+            : 0.888),
+    ),
+    1,
+  )
   const area =
     space.clientHeight -
     (mobile.matches
@@ -165,7 +237,12 @@ function gesture() {
   }
 }
 space.onpointerdown = (e) => {
-  if (e.target.closest('#toolbar,#selection,#tools,#referenceActions')) return
+  if (
+    e.target.closest(
+      '#toolbar,#selection,#tools,#referenceActions,#swatchStrip',
+    )
+  )
+    return
   if (e.pointerType === 'touch') {
     touches.set(e.pointerId, e)
     if (touches.size >= 2) {
@@ -265,6 +342,8 @@ $('canvas').onclick = () => {
 }
 window.addEventListener('resize', positionActions)
 mobile.addEventListener('change', () => {
+  if (mobile.matches) seedPhone()
+  arrange(mobile.matches)
   focusPiece(null)
   fit()
 })
@@ -316,6 +395,19 @@ function drawBoard() {
         '</button>',
     )
     .join('')
+  if (mobile.matches) {
+    const palette =
+      state.palette < 0
+        ? ['#96371b', '#66633a', '#ddc8b2', '#322922']
+        : palettes[state.palette].slice(1, 5)
+    board.insertAdjacentHTML(
+      'beforeend',
+      '<button id="swatchStrip" aria-label="Edit colors">' +
+        palette.map((c) => '<i style="background:' + c + '"></i>').join('') +
+        '</button>',
+    )
+    $('swatchStrip').onclick = () => $('style').click()
+  }
   icons()
   positionActions()
 }
@@ -346,12 +438,24 @@ function positionActions() {
 function focusPiece(id) {
   focused = id
   if (id !== null) {
+    $('details').innerHTML =
+      '<i data-lucide="' + (id < 0 ? 'ellipsis' : 'bookmark') + '"></i>'
+    $('details').setAttribute(
+      'aria-label',
+      id < 0 ? 'Piece details' : state.saved.includes(id) ? 'Unsave' : 'Save',
+    )
+    $('details').setAttribute('aria-pressed', state.saved.includes(id))
     $('viewPiece').lastChild.textContent =
       piece(id).file && !model(id).parts ? 'Generate 3D' : 'View in 3D'
   }
   drawBoard()
 }
-$('details').onclick = () => inspect(focused)
+$('details').onclick = () => {
+  if (focused < 0) return inspect(focused)
+  const id = focused
+  bookmark(id)
+  focusPiece(id)
+}
 $('mixPiece').onclick = () => selectReferences([focused])
 $('viewPiece').onclick = () =>
   piece(focused).file && !model(focused).parts
@@ -374,6 +478,10 @@ function toggleReference(id) {
   else if (selection.size < 3) selection.add(id)
   else return showMessage('Remove a reference to select another.')
   selectReferences(selection)
+}
+board.ondblclick = (e) => {
+  const el = e.target.closest('.reference')
+  if (el && mobile.matches && !selection) inspect(Number(el.dataset.id))
 }
 board.onclick = (event) => {
   const reference = event.target.closest('.reference')
@@ -707,6 +815,8 @@ function bookmark(id) {
   else state.history.push([{ id, kind: 'save', weight: 1.4, model: model(id) }])
   save()
   refresh()
+  if (!$('savePiece')) return
+  $('savePiece').setAttribute('aria-label', was ? 'Save' : 'Saved')
   $('savePiece').textContent = was ? 'Save' : 'Saved'
   $('savePiece').setAttribute('aria-pressed', !was)
 }
@@ -780,6 +890,7 @@ function study(id, fromReels = false) {
       state.models[id] = design
       save()
     }
+    stage.querySelector('.photo')?.remove()
     viewer.adjust(design)
     if ($('widthValue')) $('widthValue').textContent = $('width').value + '%'
     return design
@@ -787,8 +898,21 @@ function study(id, fromReels = false) {
   if (custom) $('width').closest('.bar').remove()
   else $('width').onchange = $('finish').onchange = customize
   if (mobile.matches) {
+    stage.dataset.shape = model(id).shape
     $('close').setAttribute('aria-label', 'Back to board')
     content.querySelector('small').textContent = '3D study'
+    if (id >= 0) {
+      $('savePiece').setAttribute('aria-pressed', state.saved.includes(id))
+      content.prepend($('savePiece'))
+    }
+    if (!custom && piece(id).photo && !state.models[id]) {
+      stage.insertAdjacentHTML('beforeend', photo(id))
+      stage.addEventListener(
+        'pointerdown',
+        () => stage.querySelector('.photo')?.remove(),
+        { once: true },
+      )
+    }
     const title = content.querySelector('h2')
     stage.after(title)
     title.insertAdjacentHTML(
@@ -811,12 +935,14 @@ function study(id, fromReels = false) {
       swatches.className = 'finishes'
       const colors = new Set([
         finish.value,
-        '#a54d2c',
+        '#96371b',
         '#6a7046',
         '#e5d8c4',
         '#302d28',
       ])
-      for (const hex of colors) {
+      for (const hex of [...colors]
+        .filter((c, i) => !i || c !== '#96371b' || id !== 13)
+        .slice(0, 4)) {
         const button = document.createElement('button')
         button.style.backgroundColor = hex
         button.setAttribute('aria-label', 'Finish ' + hex)
@@ -848,7 +974,7 @@ function study(id, fromReels = false) {
   }
 }
 function enableRotation(stage) {
-  let angle = 0.58,
+  let angle = mobile.matches ? -0.58 : 0.58,
     anchor
   stage.onpointerdown = (e) => {
     anchor = e.clientX
@@ -1068,7 +1194,12 @@ function reels() {
       profile()
       return
     }
-    id = previous ?? candidates[0]
+    const intro =
+      mobile.matches && !state.reelIntro
+        ? [13, 15, 12].find((i) => !seen.has(i))
+        : undefined
+    id = previous ?? intro ?? candidates[0]
+    if (seen.size >= 3) state.reelIntro = true
     seen.add(id)
     open(
       '<small>REELS · ' +
@@ -1084,7 +1215,9 @@ function reels() {
     panel.className = 'reelPanel'
     const stage = $('stage')
     if (mobile.matches) {
-      content.querySelector('small').textContent = 'Forma'
+      content.querySelector('small').innerHTML =
+        document.querySelector('.brand').outerHTML
+      $('pass').innerHTML = '<i data-lucide="chevron-left"></i>Pass'
       content
         .querySelector('h2')
         .insertAdjacentHTML(
@@ -1093,11 +1226,20 @@ function reels() {
         )
       content.insertAdjacentHTML(
         'beforeend',
-        '<button id="pauseReel" aria-label="Pause"><i data-lucide="pause"></i></button><button id="reel3d"><i data-lucide="box"></i>3D</button><div id="reelNotice" role="status"></div><nav class="reelNav"><button id="backBoard"><i data-lucide="layout-grid"></i>Board</button><button id="nextReel" class="active"><i data-lucide="play"></i>Reels</button><button id="reelSaved"><i data-lucide="bookmark"></i>Saved</button></nav>',
+        '<button id="pauseReel" aria-label="Pause"><i data-lucide="pause"></i></button><button id="reel3d"><i data-lucide="box"></i>3D</button><div id="reelNotice" role="status"></div><nav class="reelNav"><button id="backBoard"><i data-lucide="panel-left"></i>Board</button><button id="nextReel" class="active"><i data-lucide="play"></i>Reels</button><button id="reelSaved"><i data-lucide="bookmark"></i>Saved</button></nav>',
       )
       $('backBoard').onclick = () => panel.close()
       $('reelSaved').onclick = () => $('saved').click()
       $('nextReel').onclick = () => next(0)
+      $('reel3d').setAttribute('aria-label', '3D')
+      $('savePiece').setAttribute(
+        'aria-label',
+        state.saved.includes(id) ? 'Saved' : 'Save',
+      )
+      $('forward').classList.toggle(
+        'onBoard',
+        state.board.some((ref) => ref.id === id),
+      )
       $('reel3d').onclick = () => study(id, true)
       $('forward').textContent = state.board.some((ref) => ref.id === id)
         ? '✓ On board'
@@ -1106,6 +1248,12 @@ function reels() {
       icons()
     }
     viewer = studio(stage, model(id))
+    const poster = mobile.matches && catalog[id].photo && !state.models[id]
+    if (poster) {
+      stage.insertAdjacentHTML('beforeend', photo(id))
+      stage.dataset.shape = catalog[id].shape
+    }
+    const cover = stage.querySelector('.photo')
     const canvas = viewer.canvas
     let time = 0,
       last = performance.now(),
@@ -1130,7 +1278,7 @@ function reels() {
         video = document.createElement('video')
         video.muted = video.loop = video.autoplay = video.playsInline = true
         video.src = url
-        video.onplaying = () => stage.replaceChildren(video)
+        video.onplaying = () => canvas.replaceWith(video)
         video.play().catch(() => {
           video = null
         })
@@ -1140,7 +1288,17 @@ function reels() {
     function loop(now) {
       if (!document.hidden && !paused) time += Math.min(now - last, 500)
       last = now
-      if (!video && !paused) viewer.draw(0.55 + (time * Math.PI) / 4000)
+      if (cover)
+        cover.style.opacity = Math.min(
+          1,
+          Math.max(
+            0,
+            (4200 - (time % 8000)) / 600,
+            ((time % 8000) - 7400) / 600,
+          ),
+        )
+      if (!video && !paused)
+        viewer.draw((mobile.matches ? -0.57 : 0.55) + (time * Math.PI) / 4000)
       if (time >= 8000 && recorder?.state === 'recording') recorder.stop()
       $('progress').style.width = (time % 8000) / 80 + '%'
       frame = requestAnimationFrame(loop)
@@ -1170,6 +1328,7 @@ function reels() {
     $('forward').onclick = mobile.matches
       ? () => {
           placeReference(id)
+          $('forward').classList.add('onBoard')
           $('forward').textContent = '✓ On board'
           $('reelNotice').innerHTML =
             photo(id) +
@@ -1276,6 +1435,7 @@ async function loadVector(id) {
   catalog[id].vector = visual(ctx.getImageData(0, 0, 32, 32).data)
 }
 await Promise.all(catalog.map((o) => loadVector(o.id)))
+refresh()
 const entries = await fetch('/api/catalog')
   .then((r) => r.json())
   .catch(() => [])
