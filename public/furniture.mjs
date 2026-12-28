@@ -39,65 +39,187 @@ export function furniture(
     )
   }
   if (shape === 'folio') {
-    for (const x of [-0.55, 0.55]) pad(0.055, 2, 0.44, x, 1, 0, 0.008)
-    for (let i = 0; i <= 5; i++)
-      pad(1.08, 0.045, 0.43, 0, 0.025 + i * 0.39, 0, 0.008)
-  } else if (shape === 'dusk') {
-    arch(1.74, 1.32, 0.12, 0, 0.07, -1.09, mat)
-    pad(1.78, 0.27, 2.16, 0, 0.18, 0.03, 0.065)
-    pad(1.67, 0.27, 2.04, 0, 0.427, 0.02, 0.09, cream)
-    // A single linen surface rolls over both rails and the footboard.
-    const quilt = new T.PlaneGeometry(2.35, 2.12, 120, 110)
-    const points = quilt.attributes.position
-    for (let i = 0; i < points.count; i++) {
-      const u = points.getX(i),
-        v = -points.getY(i) + 0.44
-      const side = Math.max(0, Math.abs(u) - 0.72)
-      const foot = Math.max(0, v - 0.93)
-      const fold = Math.hypot(side, foot)
-      const round = (d) => 0.155 * Math.tanh(d / 0.155)
-      const crease =
-        0.008 * Math.sin(23 * u + 2 * Math.cos(4 * v)) +
-        0.005 * Math.sin(44 * v + Math.sin(9 * u))
-      const ripple = 0.006 * Math.sin(27 * (u + v) + Math.sin(7 * v))
-      const x = u + Math.sign(u) * (round(side) - side + ripple * side * 2)
-      const z = v + round(foot) - foot + ripple * foot * 2
-      const y =
-        0.659 -
-        (fold - round(fold)) * 0.95 -
-        0.025 * u * u +
-        crease +
-        0.02 * Math.cos(v * 3) +
-        0.022 * Math.exp(-((v + 0.54) ** 2) * 550)
-      points.setXYZ(i, x, y, z)
+    // The photograph has five open bays and six shelves set between full stiles.
+    const oak = mat.clone()
+    oak.userData.finish = true
+    oak.userData.grain = 'cross'
+    for (const x of [-0.435, 0.435]) pad(0.034, 2, 0.34, x, 1, 0, 0.003)
+    for (let i = 0; i < 6; i++) {
+      const y = 0.038 + i * 0.387
+      pad(0.84, 0.036, 0.328, 0, y, 0, 0.003, oak)
+      pad(0.832, 0.008, 0.311, 0, y - 0.017, -0.004, 0.002, oak)
     }
-    quilt.computeVertexNormals()
-    cream.side = T.DoubleSide
-    mesh(quilt, 0, 0, 0, cream)
-    for (const x of [-0.42, 0.42]) {
-      const pillow = new T.PlaneGeometry(0.8, 0.51, 48, 30)
-      const pos = pillow.attributes.position
-      for (let i = 0; i < pos.count; i++) {
-        const u = pos.getX(i),
-          v = -pos.getY(i)
-        const loft = Math.sqrt(
-          Math.max(0, (1 - (u / 0.4) ** 2) * (1 - (v / 0.255) ** 2)),
+    pad(0.832, 0.023, 0.287, 0, 0.012, 0, 0.002, oak)
+  } else if (shape === 'credenza') {
+    const w = 2.08,
+      h = 0.84,
+      base = 0.235,
+      depth = 0.49
+    const gap = finish(0x211f12)
+    pad(w - 0.016, h - 0.025, depth - 0.035, 0, base + h / 2, -0.02, 0.006)
+    for (const y of [base + 0.011, base + h - 0.011])
+      pad(w, 0.022, depth, 0, y, 0, 0.003)
+    for (const x of [-1.03, 1.03])
+      pad(0.02, h - 0.042, depth, x, base + h / 2, 0, 0.002)
+    pad(2.04, h - 0.044, 0.015, 0, base + h / 2, 0.215, 0.001, gap)
+    // Four recessed doors with 16 rounded vertical reeds each.
+    for (let i = 0; i < 4; i++) {
+      const cx = (i - 1.5) * 0.509
+      pad(0.501, 0.79, 0.013, cx, base + h / 2, 0.226, 0.002)
+      for (let j = 0; j < 16; j++) {
+        const rib = rod(
+          cx + (j - 7.5) * 0.03145,
+          base + h / 2,
+          0.233,
+          0.0125,
+          0.787,
+          mat,
         )
-        pos.setXYZ(i, u, 0.15 * loft + 0.003 * Math.sin(u * 83) - v * 0.37, v)
+        rib.scale.z = 0.83
       }
-      pillow.computeVertexNormals()
-      mesh(pillow, x, 0.65, -0.725, cream)
-      pad(0.76, 0.12, 0.43, x, 0.615, -0.735, 0.06, cream).rotation.x = 0.22
     }
-  } else if (shape === 'lido' || shape === 'credenza' || shape === 'grove') {
+    for (const x of [-0.925, 0.925]) {
+      for (const z of [-0.174, 0.174]) rod(x, base / 2, z, 0.015, base, iron)
+      pad(0.033, 0.025, 0.38, x, base - 0.012, 0, 0.003, iron)
+    }
+    for (const z of [-0.174, 0.174])
+      pad(1.85, 0.025, 0.024, 0, base - 0.012, z, 0.003, iron)
+  } else if (shape === 'dusk') {
+    // Elliptical crown, piped perimeter, recessed black plinth and velvet rails.
+    pad(1.67, 0.055, 2.06, 0, 0.0275, 0, 0.009, iron)
+    pad(1.8, 0.296, 2.15, 0, 0.19, 0.027, 0.038)
+    const crown = new T.Shape()
+    crown.moveTo(-0.89, 0.04)
+    crown.lineTo(-0.89, 0.92)
+    crown.absellipse(0, 0.92, 0.89, 0.67, Math.PI, 0, true, 0)
+    crown.lineTo(0.89, 0.04)
+    crown.closePath()
+    mesh(
+      new T.ExtrudeGeometry(crown, {
+        depth: 0.095,
+        curveSegments: 56,
+        bevelSegments: 8,
+        bevelSize: 0.021,
+        bevelThickness: 0.022,
+      }),
+      0,
+      0,
+      -1.14,
+      mat,
+    )
+    const piping = [
+      [-0.891, 0.05, -1.023],
+      [-0.891, 0.75, -1.023],
+    ]
+    for (let i = 0; i <= 32; i++) {
+      const a = (Math.PI * i) / 32
+      piping.push([-0.891 * Math.cos(a), 0.92 + 0.67 * Math.sin(a), -1.023])
+    }
+    piping.push([0.891, 0.75, -1.023], [0.891, 0.05, -1.023])
+    tube(piping, 0.006, mat)
+    const linen = finish(0xf9e6d2, 0.94)
+    linen.userData.linen = true
+    linen.side = T.DoubleSide
+    pad(1.725, 0.322, 2.05, 0, 0.485, 0.01, 0.071, linen)
+    // Map cloth coordinates around the two side rolls and over the foot.
+    // Diagonal excess is gathered at each hanging corner.
+    const fold = (d) => 0.149 * Math.tanh(d / 0.149)
+    function drape(u, v) {
+      const side = Math.max(0, Math.abs(u) - 0.757),
+        end = Math.max(0, v - 0.955)
+      const d = Math.hypot(side, end)
+      const corner = Math.min(side, end)
+      const ripple =
+        0.008 * Math.sin(26 * v + 5 * u) +
+        0.004 * Math.sin(67 * v + 19 * u) +
+        0.004 * Math.sin(41 * u + 7 * v)
+      const tuck = corner * 0.093 * Math.sin((side - end) * 28)
+      const x =
+        u + Math.sign(u) * (fold(side) - side + side * ripple * 3 + tuck)
+      const z = v + fold(end) - end + end * ripple * 2 - tuck
+      const edge =
+        0.008 * Math.sin(17 * u + 3 * v) * Math.exp(-Math.abs(v - 0.94) * 9)
+      const y =
+        0.786 -
+        0.046 * u * u -
+        0.014 * v * v -
+        (d - fold(d)) * 0.94 +
+        ripple * (0.3 + d) +
+        edge +
+        0.036 * Math.exp(-((v + 0.49) ** 2) * 520) +
+        0.009 * Math.sin(7 * v + u)
+      return [x, y, z]
+    }
+    const surface = (nx, ny, f, m) => {
+      const geo = new T.PlaneGeometry(1, 1, nx, ny)
+      const { position, uv } = geo.attributes
+      for (let i = 0; i < position.count; i++)
+        position.setXYZ(i, ...f(uv.getX(i), 1 - uv.getY(i)))
+      geo.computeVertexNormals()
+      return mesh(geo, 0, 0, 0, m)
+    }
+    surface(
+      144,
+      128,
+      (a, b) => drape((a - 0.5) * 2.48, b * 2.043 - 0.57),
+      linen,
+    )
+    for (const edge of [-1, 1]) {
+      tube(
+        Array.from({ length: 42 }, (_, i) =>
+          drape(edge * 1.24, -0.57 + (i * 2.043) / 41),
+        ),
+        0.006,
+        linen,
+      )
+    }
+    for (const z of [-0.57, 1.473])
+      tube(
+        Array.from({ length: 43 }, (_, i) => drape((i / 42 - 0.5) * 2.48, z)),
+        0.006,
+        linen,
+      )
+    // Closed, slightly asymmetric knife-edge cushions with a sewn welt.
+    for (const sign of [-1, 1]) {
+      const pillow = (a, b, face) => {
+        const u = a * 2 - 1,
+          v = b * 2 - 1
+        const bulge = Math.max(0, (1 - u * u) * (1 - v * v)) ** 0.56
+        const x =
+          sign * 0.413 + u * (0.393 + 0.018 * v * v) + 0.009 * Math.sin(3 * v)
+        const z = -0.768 + v * (0.257 + 0.018 * u * u) + sign * u * 0.014
+        const y =
+          0.771 -
+          v * 0.075 +
+          face * bulge * 0.153 +
+          0.007 * Math.sin(18 * u + sign * 3 * v) * Math.abs(v) ** 4 +
+          0.009 * sign * u
+        return [x, y, z]
+      }
+      for (const face of [-1, 1])
+        surface(56, 32, (a, b) => pillow(a, b, face), linen)
+      for (const edge of [0, 1]) {
+        tube(
+          Array.from({ length: 24 }, (_, i) => pillow(i / 23, edge, 0)),
+          0.005,
+          linen,
+        )
+        tube(
+          Array.from({ length: 24 }, (_, i) => pillow(edge, i / 23, 0)),
+          0.005,
+          linen,
+        )
+      }
+    }
+  } else if (shape === 'lido' || shape === 'grove') {
     const chest = shape === 'lido',
-      tall = shape === 'grove'
-    const width = chest ? 1.32 : tall ? 1.19 : 2.13,
-      height = chest ? 1.14 : tall ? 1.87 : 0.82
+      tall = !chest
+    const width = chest ? 1.32 : 1.19,
+      height = chest ? 1.14 : 1.87
     const foot = chest ? 0.12 : 0.22
-    legs(width / 2 - 0.055, 0.21, foot, tall ? timber : chest ? mat : iron)
+    legs(width / 2 - 0.055, 0.21, foot, tall ? timber : mat)
     pad(width, height, 0.54, 0, foot + height / 2, 0, 0.02)
-    const count = chest ? 3 : tall ? 2 : 4
+    const count = chest ? 3 : 2
     for (let i = 0; i < count; i++) {
       const x = chest ? 0 : ((i - (count - 1) / 2) * (width - 0.04)) / count
       const y = foot + (chest ? ((i + 0.5) * height) / count : height / 2)
@@ -112,34 +234,28 @@ export function furniture(
         0.008,
       )
       if (chest) ball(0, y, 0.33, 0.034, 0.034, 0.034, brass)
-      else if (tall) rod(x > 0 ? 0.049 : -0.049, y, 0.331, 0.011, 0.52, brass)
-      else
-        for (let j = 0; j < 12; j++)
-          pad(
-            0.021,
-            height - 0.04,
-            0.019,
-            x + ((j - 5.5) * w) / 12,
-            y,
-            0.305,
-            0.008,
-          )
+      else rod(x > 0 ? 0.049 : -0.049, y, 0.331, 0.011, 0.52, brass)
     }
   } else if (shape === 'orbit') {
-    column(0.235, 0.065, 0.033, brass)
-    tube(
-      [
-        [-0.13, 0.06, 0],
-        [-0.13, 1.5, 0],
-        [-0.06, 1.83, 0],
-        [0.22, 2, 0],
-        [0.43, 1.93, 0],
-        [0.48, 1.78, 0],
-      ],
-      0.016,
-      brass,
+    mat.metalness = 0.74
+    mat.roughness = 0.25
+    rod(-0.125, 0.008, 0, 0.225, 0.016, iron)
+    rod(-0.125, 0.037, 0, 0.236, 0.052, mat)
+    rod(-0.125, 0.065, 0, 0.23, 0.007, mat)
+    rod(-0.278, 0.778, 0, 0.019, 1.427, mat)
+    rod(-0.278, 1.494, 0, 0.015, 0.033, mat)
+    const arc = new T.CubicBezierCurve3(
+      new T.Vector3(-0.278, 1.5, 0),
+      new T.Vector3(-0.278, 2.053, 0),
+      new T.Vector3(0.307, 2.075, 0),
+      new T.Vector3(0.307, 1.794, 0),
     )
-    ball(0.48, 1.57, 0, 0.19, 0.19, 0.19, cream)
+    mesh(new T.TubeGeometry(arc, 72, 0.011, 20), 0, 0, 0, mat)
+    rod(0.307, 1.78, 0, 0.026, 0.051, mat)
+    mesh(new T.CylinderGeometry(0.032, 0.079, 0.031, 40), 0.307, 1.755, 0, mat)
+    cream.emissive.setHex(0xffc27d)
+    cream.emissiveIntensity = 0.44
+    ball(0.307, 1.575, 0, 0.179, 0.179, 0.179, cream)
   } else if (shape === 'ridge') {
     for (const x of [-0.55, 0.55])
       for (const z of [-0.31, 0.31])
@@ -163,20 +279,49 @@ export function furniture(
         pad(0.014, 0.012, d - 0.1, i * 0.05, h + 0.057, 0, 0.005, cream)
     }
   } else if (shape === 'puff') {
-    column(0.59, 0.56, 0.28, mat)
-    for (let i = 0; i < 40; i++) {
-      const a = (i * Math.PI) / 20
-      pad(
-        0.097,
-        0.57,
-        0.09,
-        0.574 * Math.sin(a),
-        0.29,
-        0.574 * Math.cos(a),
-        0.042,
-      ).rotation.y = a
+    column(0.526, 0.04, 0.02, iron)
+    // Continuous channel tufting follows the rounded top and bottom edges.
+    const profile = [
+      [0, 0.031],
+      [0.49, 0.031],
+      [0.55, 0.039],
+      [0.58, 0.06],
+      [0.598, 0.1],
+      [0.605, 0.17],
+      [0.605, 0.5],
+      [0.599, 0.565],
+      [0.582, 0.61],
+      [0.565, 0.629],
+      [0.51, 0.647],
+      [0.38, 0.664],
+      [0.19, 0.677],
+      [0, 0.68],
+    ]
+    const body = new T.LatheGeometry(
+      profile.map((p) => new T.Vector2(...p)),
+      640,
+    )
+    const pos = body.attributes.position
+    for (let i = 0; i < pos.count; i++) {
+      const a = (Math.floor(i / profile.length) * 2 * Math.PI) / 640
+      const indent = (1 - Math.cos(a * 64)) * 0.5
+      const fade = Math.min(
+        1,
+        Math.max(0, (pos.getY(i) - 0.04) * 22),
+        Math.max(0, (0.64 - pos.getY(i)) * 23),
+      )
+      const r = profile[i % profile.length][0] - 0.016 * fade * indent ** 3
+      pos.setXYZ(i, r * Math.sin(a), pos.getY(i), r * Math.cos(a))
     }
-    ball(0, 0.56, 0, 0.61, 0.08, 0.61)
+    body.computeVertexNormals()
+    mesh(body, 0, 0, 0, mat)
+    mesh(
+      new T.TorusGeometry(0.567, 0.005, 10, 128),
+      0,
+      0.629,
+      0,
+      mat,
+    ).rotation.x = half
   } else if (shape === 'ova') {
     const points = []
     for (let i = 0; i <= 64; i++) {

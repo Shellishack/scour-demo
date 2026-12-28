@@ -1858,3 +1858,19 @@ dialog:has(#library) {
     );
   }
 }
+
+@media (max-width: 700px) {
+  .studyPanel
+    .stage:is(
+      [data-shape='dusk'],
+      [data-shape='folio'],
+      [data-shape='credenza'],
+      [data-shape='orbit'],
+      [data-shape='puff'],
+      [data-shape='cloud'],
+      [data-shape='moss']
+    )
+    canvas {
+    transform: none;
+  }
+}

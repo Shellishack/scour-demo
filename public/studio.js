@@ -905,7 +905,12 @@ function study(id, fromReels = false) {
       $('savePiece').setAttribute('aria-pressed', state.saved.includes(id))
       content.prepend($('savePiece'))
     }
-    if (!custom && piece(id).photo && !state.models[id]) {
+    if (
+      !viewer.referenceModel &&
+      !custom &&
+      piece(id).photo &&
+      !state.models[id]
+    ) {
       stage.insertAdjacentHTML('beforeend', photo(id))
       stage.addEventListener(
         'pointerdown',
@@ -974,7 +979,7 @@ function study(id, fromReels = false) {
   }
 }
 function enableRotation(stage) {
-  let angle = mobile.matches ? -0.58 : 0.58,
+  let angle = viewer.startAngle,
     anchor
   stage.onpointerdown = (e) => {
     anchor = e.clientX
@@ -1248,7 +1253,11 @@ function reels() {
       icons()
     }
     viewer = studio(stage, model(id))
-    const poster = mobile.matches && catalog[id].photo && !state.models[id]
+    const poster =
+      !viewer.referenceModel &&
+      mobile.matches &&
+      catalog[id].photo &&
+      !state.models[id]
     if (poster) {
       stage.insertAdjacentHTML('beforeend', photo(id))
       stage.dataset.shape = catalog[id].shape
@@ -1298,7 +1307,7 @@ function reels() {
           ),
         )
       if (!video && !paused)
-        viewer.draw((mobile.matches ? -0.57 : 0.55) + (time * Math.PI) / 4000)
+        viewer.draw(viewer.startAngle + (time * Math.PI) / 4000)
       if (time >= 8000 && recorder?.state === 'recording') recorder.stop()
       $('progress').style.width = (time % 8000) / 80 + '%'
       frame = requestAnimationFrame(loop)
