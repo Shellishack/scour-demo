@@ -77,6 +77,13 @@ const showMessage = (text) => {
 function transform() {
   board.style.transform =
     'translate(' + x + 'px,' + y + 'px) scale(' + zoom + ')'
+  // Keep the grid anchored to the board origin. At overview scales,
+  // show every other line of dots until the pattern is legible again.
+  let pitch = 21 * zoom
+  while (pitch > 0 && pitch < 10) pitch *= 2
+  space.style.backgroundSize = pitch + 'px ' + pitch + 'px'
+  space.style.backgroundPosition =
+    x - pitch / 2 + 'px ' + (y - pitch / 2) + 'px'
   $('fit').textContent = Math.round(zoom * 100) + '%'
   positionActions()
 }
